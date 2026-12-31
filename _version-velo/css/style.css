@@ -1,0 +1,231 @@
+/* Reference frame: 1440 x 1024 */
+:root {
+  --orange: #ffa500;
+  --red: #e6090b;
+  --ink: #111;
+  --panel: #202020;
+  --pad: 56px;
+  --cycle: 6s; /* how often the LED + light sweep animation repeats */
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: calc(100vh + 1px);
+  padding-bottom: 56px;
+  color: #fff;
+  font-family: "Anton", Impact, sans-serif;
+  /* thin vertical guides, 400px apart, centred on the page */
+  background: var(--ink) linear-gradient(90deg, #1f1f1f 1px, transparent 1px) 50% 0 / 400px 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+ul { list-style: none; }
+svg { display: block; fill: currentColor; }
+
+/* ---------- Hero ---------- */
+.hero {
+  position: relative;
+  height: min(71.111vw, max(100svh, 640px));
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(var(--orange) 0, var(--red) 51.5%, var(--red) 85.5%, var(--ink) 100%);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: #441618;
+}
+
+.hero__art { position: absolute; inset: 0 0 auto; aspect-ratio: 2048 / 1456; }
+.hero__art > * { position: absolute; }
+.hero__halftone { inset: 0; width: 100%; }
+.hero__wordmark { top: 13.94%; left: 3.9%; width: 91.2%; }
+
+.bike { inset: 0 0 auto; }
+.bike img { display: block; width: 100%; height: auto; }
+
+/* ---------- Light sweep ---------- */
+.hero__glow {
+  top: 0;
+  left: 0;
+  width: 46%;
+  height: 72%;
+  background: radial-gradient(50% 100% at 50% 0, rgba(255, 226, 0, .8), rgba(255, 215, 0, .4) 45%, rgba(255, 90, 0, .1) 80%, transparent);
+  transform: translateX(-141%) skewX(-12deg);
+  transform-origin: top;
+  animation: glow var(--cycle) linear infinite;
+}
+.bike__shine {
+  position: absolute;
+  inset: 0;
+  background: url("../assets/bike.webp") 0 0 / 100% 100%;
+  filter: sepia(.32) brightness(1.5);
+  -webkit-mask: linear-gradient(102deg, transparent 32%, #000 50%, transparent 68%) -180% 0 / 60% 100% no-repeat;
+          mask: linear-gradient(102deg, transparent 32%, #000 50%, transparent 68%) -180% 0 / 60% 100% no-repeat;
+  animation: shine var(--cycle) linear infinite;
+}
+@keyframes glow {
+  0%, 13.33%   { transform: translateX(-141%) skewX(-12deg); }
+  28.33%, 100% { transform: translateX(257%) skewX(-12deg); }
+}
+@keyframes shine {
+  0%, 13.33%   { -webkit-mask-position: -180% 0; mask-position: -180% 0; }
+  28.33%, 100% { -webkit-mask-position: 277% 0; mask-position: 277% 0; }
+}
+
+/* ---------- Battery LEDs ---------- */
+.led {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 2.5%;
+  aspect-ratio: 1;
+  margin: -1.25% 0 0 -1.25%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #a9ccff 0 10%, rgba(62, 132, 240, .92) 24%, rgba(52, 118, 226, .6) 55%, transparent);
+  opacity: 0;
+  animation: led var(--cycle) ease-in-out calc(var(--i) * .27s) infinite;
+}
+@keyframes led {
+  0%         { opacity: 0; }
+  7.5%, 10%  { opacity: 1; }
+  17.5%, 100% { opacity: 0; }
+}
+
+/* ---------- Navigation ---------- */
+.nav {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 86px;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid rgba(255, 255, 255, .16);
+}
+.nav__logo svg { width: 36.5px; height: 38px; }
+.nav__links { position: absolute; left: 50%; display: flex; gap: 16px; transform: translateX(-50%); }
+.nav__links a {
+  display: grid;
+  place-items: center;
+  width: 147px;
+  height: 40px;
+  color: rgba(255, 255, 255, .6);
+  font-size: 16px;
+  line-height: 1;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, .1);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  transition: color .25s, background-color .25s;
+}
+.nav__links a:hover { color: #fff; background-color: rgba(255, 255, 255, .2); }
+.nav__links .is-active {
+  color: #fff;
+  background: rgba(255, 255, 255, .19) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='147' height='40'%3E%3Cpath d='M12.2.5H146.5V27.8L134.8 39.5H.5V12.2Z' fill='none' stroke='%23fff' stroke-opacity='.28'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+.nav__toggle { display: none; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  --cut: 20px;
+  display: grid;
+  place-items: center;
+  width: 172px;
+  height: 52px;
+  font-size: 16px;
+  line-height: 1;
+  text-transform: uppercase;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  transition: background-color .25s, color .25s;
+}
+.btn--sm { --cut: 12px; width: 147px; height: 40px; }
+.btn--white { color: var(--ink); background: #fff; }
+.btn--white:hover { color: #fff; background: var(--ink); }
+.btn--glass { background: rgba(255, 255, 255, .1); }
+.btn--glass:hover { background: rgba(255, 255, 255, .24); }
+
+/* ---------- Headline ---------- */
+.hero__content { position: absolute; left: var(--pad); bottom: 56px; z-index: 2; }
+h1 {
+  margin-bottom: 80px;
+  font-size: clamp(64px, 8.3333vw, 160px);
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.hero__actions { display: flex; gap: 24px; }
+
+/* ---------- Social rail ---------- */
+.social { position: absolute; right: var(--pad); bottom: 56px; z-index: 2; width: 56px; background: var(--panel); }
+.social::after { content: ""; position: absolute; inset: 0; border: 1px solid rgba(255, 255, 255, .13); pointer-events: none; }
+.social a { display: grid; place-items: center; height: 56px; transition: background-color .25s; }
+.social a:hover { background-color: #333; }
+.social__brand a, .social__brand a:hover { background: linear-gradient(var(--orange), var(--red)); }
+
+a:focus-visible, button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.btn--white:focus-visible { outline-color: var(--ink); }
+
+/* Screens wider/shorter than the reference crop the artwork, so fade the cut */
+@media (min-width: 901px) and (min-aspect-ratio: 1440 / 1000) {
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 1;
+    height: 16%;
+    background: linear-gradient(transparent, var(--ink));
+  }
+  h1 { margin-bottom: 48px; font-size: min(8.3333vw, 12svh); }
+  /* lift the bike so the handlebar stays clear of the headline */
+  .bike { transform: translateY(calc((max(100svh, 640px) - 71.111vw) * .4)); }
+}
+
+/* ---------- Tablet and mobile ---------- */
+@media (max-width: 1180px) {
+  :root { --pad: 32px; }
+  .nav__links { gap: 8px; }
+  .nav__links a { width: 118px; }
+}
+@media (max-width: 900px) {
+  :root { --pad: 20px; }
+  .hero { height: max(100svh, 620px); }
+  .hero__art { inset: 0; aspect-ratio: auto; }
+  .bike, .hero__halftone { inset: 0 auto auto 50%; width: auto; height: 100%; aspect-ratio: 2048 / 1456; transform: translateX(-62%); }
+  .hero__wordmark { top: 100px; left: var(--pad); width: calc(100% - 2 * var(--pad)); }
+  .hero__glow { width: 90%; }
+
+  .nav { height: 72px; gap: 12px; }
+  .nav .btn { margin-left: auto; width: 124px; }
+  .nav__toggle {
+    display: grid; place-content: center; gap: 7px;
+    width: 44px; height: 40px;
+    border: 0; background: rgba(17, 17, 17, .85); cursor: pointer;
+  }
+  .nav__toggle span { width: 20px; height: 2px; background: #fff; transition: transform .25s; }
+  .nav__toggle[aria-expanded="true"] span:first-child { transform: translateY(4.5px) rotate(45deg); }
+  .nav__toggle[aria-expanded="true"] span:last-child { transform: translateY(-4.5px) rotate(-45deg); }
+  .nav__links {
+    inset: 72px 0 auto; flex-direction: column; padding: 20px var(--pad);
+    background: var(--ink); transform: none; visibility: hidden; opacity: 0;
+    transition: opacity .25s, visibility .25s;
+  }
+  .nav__links.is-open { visibility: visible; opacity: 1; }
+  .nav__links a { width: 100%; height: 52px; }
+  .nav__links .is-active { background-image: none; }
+
+  .hero__content { bottom: 32px; }
+  h1 { margin-bottom: 32px; font-size: clamp(48px, 16.5vw, 120px); }
+  .hero__actions { gap: 12px; }
+  .btn { width: min(140px, 34vw); }
+  .social { bottom: 32px; width: 44px; }
+  .social a { height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

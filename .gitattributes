@@ -1,0 +1,2 @@
+# keep files byte for byte: the CSS and JS addresses use a hash of their content
+* -text
