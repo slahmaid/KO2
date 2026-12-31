@@ -366,7 +366,7 @@
   </footer>
 
   <!-- Recherche -->
-  <dialog class="search" id="search" aria-label="Recherche">
+  <dialog data-lenis-prevent class="search" id="search" aria-label="Recherche">
     <form action="recherche" role="search">
       <input id="searchInput" type="search" name="q" placeholder="Rechercher un produit" aria-label="Rechercher un produit" autocomplete="off" enterkeyhint="search">
       <button class="icon" type="button" data-close aria-label="Effacer et fermer la recherche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -376,7 +376,7 @@
   </dialog>
 
   <!-- Choix de la taille -->
-  <dialog class="sizes" id="sizes" aria-labelledby="sizesName">
+  <dialog data-lenis-prevent class="sizes" id="sizes" aria-labelledby="sizesName">
     <button class="icon" type="button" data-close aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <h2 id="sizesName"></h2>
     <p id="sizesPrice"></p>
@@ -386,21 +386,21 @@
   </dialog>
 
   <!-- Panier : partagé avec les autres pages du site, paiement à la livraison -->
-  <dialog class="cart" id="cart" aria-labelledby="cartTitle">
+  <dialog data-lenis-prevent class="cart" id="cart" aria-labelledby="cartTitle">
     <header>
       <h2 id="cartTitle">Panier</h2>
-      <p id="cartCount">0 article</p>
+      <p id="bagCount">0 article</p>
       <button class="icon" type="button" data-close aria-label="Fermer le panier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </header>
-    <ul class="cart__list" id="cartList" aria-label="Articles du panier"></ul>
-    <div class="cart__empty" id="cartEmpty">
+    <ul class="cart__list" id="bagList" aria-label="Articles du panier"></ul>
+    <div class="cart__empty" id="bagEmpty">
       <p>Votre panier est vide</p>
       <a class="btn btn--orange" href="#best-sellers" data-close>Best-sellers</a>
     </div>
-    <div class="cart__foot" id="cartFoot" hidden>
+    <div class="cart__foot" id="bagFoot" hidden>
       <div class="cart__upsell" id="cartUpsell" hidden></div>
       <p class="cart__line"><span>Livraison partout au Maroc</span><span>Gratuite</span></p>
-      <p class="cart__line cart__line--total"><span>Total à payer à la livraison</span><strong id="cartTotal">0&nbsp;DH</strong></p>
+      <p class="cart__line cart__line--total"><span>Total à payer à la livraison</span><strong id="bagTotal">0&nbsp;DH</strong></p>
       <a class="cart__checkout" href="commande">Acheter maintenant</a>
       <p class="cart__note">Nous vous appelons pour confirmer la commande. Points fidélité&nbsp;: <a href="compte">connectez-vous</a> avant de commander, 50&nbsp;DH tous les 1&nbsp;500&nbsp;DH d’achats livrés. <a href="cgv#fidelite">Conditions</a></p>
     </div>
@@ -409,6 +409,7 @@
   <script src="/assets/meta-pixel.js?v=9a37a29a55"></script>
   <script src="assets/search-index.js?v=1501fa8e8e"></script>
   <script src="js/products.js"></script>
+  <script src="js/common.js"></script>
   <script src="js/main.js"></script>
   <script src="js/shop.js"></script>
   <link rel="stylesheet" href="/assets/onesignal-push.css?v=6e826e65f3">

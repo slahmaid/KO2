@@ -23,15 +23,18 @@
   const hidden = (p) => /^(RPM|RNFL)/.test(p.short)
     || p.url === 'protecteur-corporel-rouge-blanc-bleu'; // same vest as the "Blanc" one, listed twice
 
+  // Product pages also load script.min.js (the site's order form): it already reports contacts and stores the ad source
+  const orderForm = document.querySelector('[data-product]');
+
   // ---------- Meta Pixel and ad source: same events and same stored data as script.js ----------
   const track = (event, params) => { try { if (typeof fbq === 'function') fbq('track', event, params); } catch { /* pixel blocked */ } };
-  document.addEventListener('click', (e) => {
+  if (!orderForm) document.addEventListener('click', (e) => {
     const href = e.target.closest('a[href]')?.getAttribute('href') || '';
     const name = /(?:^|\/)wa\.me\//i.test(href) ? 'WhatsApp' : /^mailto:/i.test(href) ? 'E-mail' : /^tel:/i.test(href) ? 'Téléphone' : '';
     if (name) track('Contact', { content_name: name });
   });
   // Remembers for 7 days which ad or site brought the visitor; the order form sends it with the order ("Source (pub)")
-  try {
+  if (!orderForm) try {
     const AD_KEY = 'kobg-adsrc-v1';
     const query = new URLSearchParams(location.search);
     const v = (k) => (query.get(k) || '').replace(/\s+/g, ' ').trim().slice(0, 100);
@@ -78,7 +81,7 @@
 
   let cart = products.length ? load() : [];
   const drawer = $('cart');
-  const list = $('cartList');
+  const list = $('bagList');
   const upsell = $('cartUpsell');
   const cartButtons = document.querySelectorAll('[data-cart-open]');
 
@@ -98,10 +101,10 @@
       b.setAttribute('aria-label', `Panier, ${articles(qty)}`);
       b.querySelector('.count').textContent = qty;
     });
-    $('cartCount').textContent = articles(qty);
-    $('cartTotal').textContent = dh(total);
-    $('cartEmpty').hidden = qty > 0;
-    $('cartFoot').hidden = qty === 0;
+    $('bagCount').textContent = articles(qty);
+    $('bagTotal').textContent = dh(total);
+    $('bagEmpty').hidden = qty > 0;
+    $('bagFoot').hidden = qty === 0;
     list.innerHTML = cart.map((it) => {
       const p = byId.get(it.id.split('--')[0]);
       const label = esc(`${it.name} ${it.variant}`);
@@ -132,16 +135,16 @@
   };
 
   const openCart = () => { if (!drawer.open) drawer.showModal(); };
-  const add = (p, size = '') => {
+  const add = (p, size = '', qty = 1) => {
     if (!forSale(p, size)) return;
     const id = size ? `${p.id}--${sizeSlug(size)}` : p.id;
     const line = cart.find((it) => it.id === id);
-    if (line) line.qty = Math.min(MAX, line.qty + 1);
-    else cart.push({ id, name: p.name, variant: [p.colour, size].filter(Boolean).join(' · '), price: p.price, img: p.img || '', qty: 1 });
+    if (line) line.qty = Math.min(MAX, line.qty + qty);
+    else cart.push({ id, name: p.name, variant: [p.colour, size].filter(Boolean).join(' · '), price: p.price, img: p.img || '', qty });
     save();
     render();
     track('AddToCart', { content_ids: [id], content_name: p.name, content_type: 'product',
-      contents: [{ id, quantity: 1, item_price: p.price }], num_items: 1, value: p.price, currency: 'MAD' });
+      contents: [{ id, quantity: qty, item_price: p.price }], num_items: qty, value: p.price * qty, currency: 'MAD' });
     openCart();
   };
 
@@ -172,6 +175,13 @@
     if (!button) return;
     const p = bySlug.get(button.dataset.add);
     if (!p) return;
+    const box = button.closest('#ppBuy'); // product page: the size and quantity are chosen beside the button
+    if (box) {
+      const size = box.querySelector('.pp-size-input:checked')?.value || '';
+      if ((p.sizes || []).length && !size) { box.dispatchEvent(new CustomEvent('pp:needsize')); return; }
+      add(p, size, Math.max(1, Math.min(MAX, parseInt(box.querySelector('.pp-qty-input')?.value, 10) || 1)));
+      return;
+    }
     if (!(p.sizes || []).length) { add(p); return; }
     picking = p;
     $('sizesName').textContent = `${p.short} ${p.colour}`;

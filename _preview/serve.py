@@ -40,6 +40,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(STUBS[path], 'text/javascript')
         if not path or (ROOT / path).is_file():
             return super().do_GET()
+        if (ROOT / f'{path}.html').is_file():
+            return self.reply((ROOT / f'{path}.html').read_bytes(), 'text/html; charset=utf-8')
         for name in (path, path + '.html'):
             if name in FILES:
                 body = FILES[name]

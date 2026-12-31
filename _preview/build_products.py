@@ -1,0 +1,237 @@
+"""Writes the product pages (rs100-professional-blanc.html...) in the new design.
+
+Usage: python -I _preview/build_products.py [path to the KOBG-main zip]
+Text, photos, prices, sizes and the order form come from the current site's pages; the menu, footer, cart and FAQ
+come from index.html. Edit this file, index.html or css/product.css and run it again: never edit the pages it writes.
+"""
+import html as H
+import json
+import pathlib
+import re
+import sys
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ZIP = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / 'KOBG-main (19).zip'
+site = zipfile.ZipFile(ZIP)
+names = {n.split('/', 1)[1]: n for n in site.namelist() if '/' in n and not n.endswith('/')}
+old = lambda name: site.read(names[name]).decode('utf-8').replace('\r\n', '\n')
+
+index_js = old('assets/search-index.js')
+products = json.loads(index_js[index_js.index('['):index_js.rindex(']') + 1])
+home = (ROOT / 'index.html').read_text(encoding='utf-8')
+
+HIDDEN = re.compile(r'^(rpm|rnfl)')                       # sold out: never suggested
+WHITE = re.compile(r'^(rb1-|rb11-|rs1-|rpm|rnfl)')           # photos on a white background, not grey
+DUPLICATE = 'protecteur-corporel-rouge-blanc-bleu'        # same vest as the "Blanc" one
+
+
+def one(pattern, text, group=0):
+    found = re.search(pattern, text, re.S)
+    assert found, pattern
+    return found.group(group)
+
+
+def drop(pattern, text):
+    return re.sub(pattern, '', text, flags=re.S)
+
+
+def dh(n):
+    return f'{n:,}'.replace(',', '&nbsp;') + '&nbsp;DH'
+
+
+away = lambda t: re.sub(r'href="#(?!")', 'href="./#', t)  # home page anchors, from another page
+nav = one(r'<div class="nav">.*?(?=\n    <!-- Slides)', home)
+footer = one(r'<footer class="footer">.*?</footer>', home)
+dialogs = one(r'<!-- Recherche -->.*?(?=\n  <script)', home)
+csp = one(r'<meta http-equiv="Content-Security-Policy"[^>]*>', home)
+onload = one(r'<script>document\.documentElement.*?</script>', home)
+faq_item = {k: one(rf'<div class="faq__item[^"]*" id="faq-{k}">.*?</div></div>\s*</div>', home)
+            for k in ('livraison', 'delais', 'paiement', 'retours', 'sac-ou-sparring', 'authenticite')}
+
+nav = nav.replace('class="nav"', 'class="nav is-stuck"').replace('href="#accueil"', 'href="./"')
+nav = nav.replace(' class="is-active"', '').replace(' aria-current="page"', '')
+footer = away(footer).replace('class="footer"', 'class="footer site-footer"')
+sellable = [p for p in products if p['price'] and p.get('inStock') is not False
+            and not HIDDEN.match(p['url']) and p['url'] != DUPLICATE]
+
+
+def related(p):
+    """Four products in stock: one per other model of the collection, then other models, then other colours."""
+    others = [q for q in sellable if q['url'] != p['url']]
+    ranked = ([q for q in others if q['coll'] == p['coll'] and q['short'] != p['short']]
+              + [q for q in others if q['coll'] != p['coll']] + [q for q in others if q['short'] == p['short']])
+    if p['coll'] == 'Protecteur corporel':
+        ranked = [q for q in others if q['coll'] == p['coll']][:2] + ranked
+    picks, models = [], set()
+    for q in ranked:
+        key = q['url'] if q['coll'] == 'Protecteur corporel' and p['coll'] == q['coll'] else q['short']
+        if key not in models:
+            models.add(key)
+            picks.append(q)
+    return picks[:4]
+
+
+def card(q):
+    slug = q['url']                                              # the cut-out photos of the home page
+    img = next(f for f in (f'assets/gants/{slug}.webp', f"assets/accessoires/{slug.replace('-corporel', '')}.webp",
+                           'assets/hero/rs100-blanc.webp') if (ROOT / f).exists())
+    assert 'hero' not in img or slug == 'rs100-professional-blanc', slug
+    return f'''<li>
+          <a class="rel__card" href="{q['url']}">
+            <h3>{H.escape(q['short'])}</h3>
+            <span class="rel__meta">{H.escape(q['colour'])}</span>
+            <span class="rel__price">{dh(q['price'])}</span>
+            <img src="{img}" width="600" height="600" loading="lazy" decoding="async" alt="{H.escape(q['name'] + ' ' + q['colour'])}">
+          </a>
+          <button class="gear__add" type="button" data-add="{q['url']}" aria-label="Ajouter {H.escape(q['short'] + ' ' + q['colour'])} au panier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </li>'''
+
+
+def page(p):
+    src = old(f"{p['url']}.html")
+    main = one(r'<main.*?</main>', src)
+    main = drop(r'\s*<p class="promo-tag">.*?</p>', main)          # small labels above every title
+    glove = p['coll'].startswith('Gants')
+
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo)
+    seo = drop(r'\s*<!-- seo:start -->', seo)
+    data = '\n  '.join(re.findall(r'<script type="application/ld\+json">.*?</script>', src, re.S))
+    preload = one(r'<link rel="preload" as="image"[^>]*>', src)
+
+    gallery = drop(r'\s*<div class="product-tags">.*?</div>', one(r'<section class="pp-gallery".*?</section>', main))
+    own = f"assets/galerie/{p['url']}-1"                          # recropped first photo: the original cuts the glove
+    if (ROOT / f'{own}.jpg').exists():
+        for size in ('-t', ''):
+            gallery, n = re.subn(r'<source[^>]*-1' + size + r'\.avif"[^>]*>(<img src=")[^"]+-1' + size + r'\.jpg"', rf'\g<1>{own}{size}.jpg"', gallery)
+            assert n == 1, (p['url'], size, n)
+        preload = f'<link rel="preload" as="image" href="{own}.jpg" fetchpriority="high">'
+    crumbs = one(r'<nav class="crumbs".*?</nav>', main).replace('href="/"', 'href="./"')
+    title = one(r'<h1.*?</h1>', main)
+    price = one(r'<p class="pp-price">.*?</p>', main)
+    form = one(r'<div class="pp-form">.*?(?=<aside class="kt)', main)
+    form = drop(rf'\s*<li><a class="pp-sw" href="{DUPLICATE}".*?</li>', form) if p['url'] != DUPLICATE else form
+    add = one(r'<button type="button" class="pp-add".*?</button>', form)
+    attrs = one(r'<button type="button" class="pp-add"([^>]*)>', add, 1)
+    label = 'Épuisé' if 'data-oos' in attrs or ' disabled' in attrs else 'Ajouter au panier'
+    form = form.replace(add, f'<button type="button" class="pdp__add"{attrs} data-add="{p["url"]}">{label}</button>')
+    order = one(r'<form class="cod.*?</form>', main)
+    points = one(r'<li class="pp-perk--pts">.*?<span>(.*?)</span></li>', main, 1)
+    buy_attrs = one(r'<section class="pp-buy"([^>]*)>', main, 1)
+    info = one(r'(<div class="pp-info".*?)(?=<article class="pp-card pp-sizes"|<section class="faq)', main, 1)
+    model = p['short'].split()[0] if p['coll'] != 'Protecteur corporel' else 'Shield'
+    info = info.replace('pp-specs"', f'pp-specs" data-model="{H.escape(model)}"')
+    size = re.search(r'<article class="pp-card pp-sizes".*?</article>', main, re.S)
+    table = size.group(0) if size else ''
+    table = re.sub(r'les tailles disponibles pour ce modèle', 'les tailles de ce modèle', table)
+    bar = one(r'<div class="pp-bar" id="ppBar".*?</div>\s*<button.*?</button>\s*</div>', src)
+
+    keys = ['livraison', 'delais', 'paiement', 'retours'] + (['sac-ou-sparring'] if glove else []) + ['authenticite']
+    faq = '\n        '.join(faq_item[k] for k in keys)
+    photo = ' photo-narrow' if p['coll'] == 'Protecteur corporel' else ' photo-white' if WHITE.match(p['url']) else ''
+    menu = nav
+    here = 'href="gants">Gants' if glove else 'href="protecteur-corporel"' if p['coll'] == 'Protecteur corporel' else ''
+    if here:
+        assert here in menu
+        menu = menu.replace(f'<a {here}', f'<a class="is-active" {here}', 1)
+    boxes = away(dialogs).replace('href="./#faq-tailles" id="sizesGuide"', 'href="./#faq-tailles" id="sizesGuide"')
+
+    return f'''<!DOCTYPE html>
+<html lang="fr">
+<!-- written by _preview/build_products.py: do not edit -->
+<head>
+  <meta charset="utf-8">
+  {csp}
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {seo}
+  {data}
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+  {preload}
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/product.css">
+  {onload}
+</head>
+<body class="pdp-page{photo}">
+  <noscript><img alt="Meta Pixel" height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1671515294502023&amp;ev=PageView&amp;noscript=1"></noscript>
+  <a class="skip" href="#ppBuy">Aller au produit</a>
+
+  <header>
+    {menu}
+  </header>
+
+  <main class="pdp" id="main" data-product>
+    <div class="pp-top">
+      {gallery}
+      <section class="pp-buy"{buy_attrs}>
+        {crumbs}
+        {title}
+        {price}
+        {form}
+        <ul class="pdp__trust">
+          <li><strong>Livraison gratuite</strong> partout au Maroc</li>
+          <li><strong>Paiement en espèces</strong> à la réception</li>
+          <li><strong>Retour sous 14&nbsp;jours</strong>, produit non utilisé</li>
+          <li><strong>100&nbsp;% original</strong>, distributeur officiel Rival</li>
+        </ul>
+        {order}
+        <p class="pdp__points">{points}</p>
+      </section>
+    </div>
+
+    {info}
+    {table}
+
+    <section class="rel" aria-labelledby="relTitle">
+      <h2 class="title" id="relTitle" data-reveal><span class="title__line"><span>Vous aimerez <em>aussi</em></span></span></h2>
+      <ul class="rel__grid">
+        {(chr(10) + '        ').join(card(q) for q in related(p))}
+      </ul>
+    </section>
+
+    <section class="faq pp-faq" id="faq" aria-labelledby="faqTitle">
+      <h2 class="title" id="faqTitle" data-reveal><span class="title__line"><span>Livraison <em>et retours</em></span></span></h2>
+      <div class="faq__list" data-reveal>
+        {faq}
+      </div>
+      <p class="faq__help">Une question sur ce produit&nbsp;? <a href="https://wa.me/212691940422" target="_blank" rel="noopener">Écrivez-nous sur WhatsApp</a></p>
+    </section>
+  </main>
+
+  {bar}
+
+  {footer}
+
+  {boxes}
+  <script src="js/preview-only.js"></script>
+  <script src="/assets/meta-pixel.js?v=9a37a29a55"></script>
+  <script src="assets/search-index.js?v=1501fa8e8e"></script>
+  <script src="js/common.js"></script>
+  <script src="js/shop.js"></script>
+  <script src="script.min.js?v=599f883f38"></script>
+  <script src="assets/refund.js?v=111f93a719"></script>
+  <link rel="stylesheet" href="/assets/onesignal-push.css?v=6e826e65f3">
+  <script src="/assets/onesignal-push.js?v=17ed28a279" defer></script>
+</body>
+</html>
+'''
+
+
+used = {'script.min.js', 'assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
+for p in products:
+    body = page(p)
+    (ROOT / f"{p['url']}.html").write_text(body, encoding='utf-8', newline='\n')
+    used |= {u for u in re.findall(r'(?<![\w/])((?:assets/)[\w./-]+\.\w+)', body)}
+# the preview needs these files of the current site; build.py leaves them out of A-PUBLIER
+copied = 0
+for name in sorted(used):
+    if name in names and not (ROOT / name).exists():
+        (ROOT / name).parent.mkdir(parents=True, exist_ok=True)
+        (ROOT / name).write_bytes(site.read(names[name]))
+        copied += 1
+missing = [n for n in used if not (ROOT / n).exists()]
+print(f'{len(products)} pages, {copied} files copied from the current site; missing: {missing}')
