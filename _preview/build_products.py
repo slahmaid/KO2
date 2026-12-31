@@ -673,6 +673,71 @@ def legal_page(name):
                 (r'\s*<script src="js/list\.js"></script>', ''))
 
 
+def contact_page():
+    """Contact: script.min.js opens the visitor's own mail app with the form's text (contactForm, contactStatus)."""
+    src = old('contact.html')
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    data = ''.join('\n  ' + d for d in re.findall(r'<script type="application/ld\+json">.*?</script>', src, re.S))
+    mail = one(r'href="mailto:([^"]+)"', src, 1)
+    phone = one(r'<a href="tel:[^"]+">[^<]+</a>', old('mentions-legales.html'))
+    number, shown = one(r'tel:([^"]+)"', phone, 1), one(r'>([^<]+)<', phone, 1)
+    social = ''.join(f'<li><a href="{url}" target="_blank" rel="noopener">{label}</a></li>' for url, label in (
+        (one(r'href="(https://www\.instagram\.com/[^"]+)"', src, 1), 'Instagram'),
+        (one(r'href="(https://www\.tiktok\.com/[^"]+)"', src, 1), 'TikTok'),
+        (one(r'href="(https://www\.facebook\.com/[^"]+)"', src, 1), 'Facebook')))
+    faq = '\n        '.join(faq_item[k] for k in ('livraison', 'retours', 'tailles', 'authenticite'))
+    main = f'''<main class="pdp contact" id="main" tabindex="-1">
+    <div class="contact__top">
+      <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="./">Accueil</a></li><li><span aria-current="page">Contact</span></li></ol></nav>
+      <h1>Parlez à notre équipe</h1>
+      <p class="contact__lead">Une question sur une taille, un produit ou une commande&nbsp;? Nous répondons du lundi au vendredi, de 9&nbsp;h à 19&nbsp;h.</p>
+    </div>
+    <div class="contact__grid">
+      <div>
+        <section class="contact__call" aria-labelledby="callTitle">
+          <h2 id="callTitle">WhatsApp et téléphone</h2>
+          <p class="contact__number"><a href="tel:{number}">{shown.replace(' ', '&nbsp;').replace('-', '&#8209;')}</a></p>
+          <div class="contact__buttons">
+            <a class="btn btn--white" href="https://wa.me/212691940422" target="_blank" rel="noopener">Écrire sur WhatsApp</a>
+            <a class="btn btn--glass" href="tel:{number}">Appeler</a>
+          </div>
+        </section>
+        <dl class="contact__facts">
+          <div><dt>E-mail</dt><dd><a href="mailto:{mail}">{mail}</a><span>Réponse sous 24&nbsp;h en jours ouvrés</span></dd></div>
+          <div><dt>Horaires</dt><dd>Lundi au vendredi, 9&nbsp;h à 19&nbsp;h</dd></div>
+          <div><dt>Réseaux</dt><dd><ul>{social}</ul></dd></div>
+        </dl>
+      </div>
+      <form class="contact__form" id="contactForm" aria-labelledby="formTitle">
+        <h2 id="formTitle">Écrivez-nous un e&#8209;mail</h2>
+        <p>Le bouton ouvre votre application e-mail avec votre message déjà écrit&nbsp;: il ne reste qu’à l’envoyer.</p>
+        <div class="cod-field"><label for="ctNom">Nom</label><input type="text" id="ctNom" name="nom" autocomplete="name" required maxlength="80"></div>
+        <div class="cod-field"><label for="ctEmail">E-mail</label><input type="email" id="ctEmail" name="email" autocomplete="email" inputmode="email" required maxlength="120"></div>
+        <div class="cod-field"><label for="ctMessage">Message</label><textarea id="ctMessage" name="message" rows="6" required maxlength="1500" aria-describedby="ctHint"></textarea><p class="cod-hint" id="ctHint">Pour une commande, indiquez son numéro.</p></div>
+        <button type="submit" class="cod-submit">Ouvrir mon e-mail</button>
+        <p class="contact__status" id="contactStatus" role="status" hidden></p>
+      </form>
+    </div>
+
+    <section class="faq pp-faq" id="faq" aria-labelledby="faqTitle">
+      <h2 class="title" id="faqTitle" data-reveal><span class="title__line"><span>Questions <em>fréquentes</em></span></span></h2>
+      <div class="faq__list" data-reveal>
+        {faq}
+      </div>
+    </section>
+  </main>'''
+    return swap(lists['gants'],
+                (r'<title>.*?(?=\s*<link rel="icon")', seo + data),
+                (r'css/list\.css', 'css/contact.css'),
+                (r'href="#produits">Aller aux produits', 'href="#main">Aller au contenu'),
+                (r'<a class="is-active" aria-current="page" href="gants"', '<a href="gants"'),
+                (r'<main.*?</main>', main),
+                (r'<script src="js/list\.js"></script>', '<script src="script.min.js?v=599f883f38"></script>'))
+
+
+(ROOT / 'contact.html').write_text(contact_page(), encoding='utf-8', newline='\n')
+
 for name in LEGAL:
     (ROOT / f'{name}.html').write_text(legal_page(name), encoding='utf-8', newline='\n')
 
