@@ -4,6 +4,8 @@ Usage: python -I _preview/build_products.py [path to the KOBG-main zip]
 Text, photos, prices, sizes and the order form come from the current site's pages; the menu, footer, cart and FAQ
 come from index.html. Edit this file, index.html or css/product.css and run it again: never edit the pages it writes.
 """
+import base64
+import hashlib
 import html as H
 import json
 import pathlib
@@ -360,6 +362,96 @@ lists = {
 for name, body in lists.items():
     (ROOT / f'{name}.html').write_text(body, encoding='utf-8', newline='\n')
 print(f'gants: {len(bag)} + {len(sparring)}, protecteur-corporel: {len(vests)}')
+
+
+def checkout_page():
+    """The order page. Its summary is the only cart here (no drawer, no js/shop.js): two copies of the cart on one page
+    could send an order that differs from what the customer sees."""
+    src = old('commande.html')
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    assert 'noindex' in seo
+    main = drop(r'\s*<p class="promo-tag"><span class="promo-dot" aria-hidden="true"></span>[^<]+</p>', one(r'<main.*?</main>', src))
+    main = main.replace('href="/"', 'href="./"')
+    summary = one(r'<aside class="co-sum".*?</aside>', main)
+    summary = re.sub(r'<p class="promo-tag">.*?(<span id="coCount">.*?</span>)</p>\s*(<h2.*?</h2>)', r'\2<p>\1</p>', summary, flags=re.S)
+    assert '<p><span id="coCount">' in summary
+    form = one(r'<form class="cod.*?</form>', main)
+    guard = one(r'<script>.*?</script>', main)                    # shows the empty cart at once
+    digest = base64.b64encode(hashlib.sha256(one(r'<script>(.*?)</script>', guard, 1).encode()).digest()).decode()
+    policy = csp.replace("script-src 'self'", f"script-src 'self' 'sha256-{digest}'", 1)
+    assert digest in policy
+    logo = one(r'<a class="nav__logo".*?</a>', nav)
+    return f'''<!DOCTYPE html>
+<html lang="fr">
+<!-- written by _preview/build_products.py: do not edit -->
+<head>
+  <meta charset="utf-8">
+  {policy}
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {seo}
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/product.css">
+  <link rel="stylesheet" href="css/checkout.css">
+</head>
+<body class="pdp-page co-page">
+  <noscript><img alt="Meta Pixel" height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1671515294502023&amp;ev=PageView&amp;noscript=1"></noscript>
+  <a class="skip" href="#main">Aller au contenu</a>
+
+  <header>
+    <div class="nav is-stuck co-nav">
+      {logo}
+      <div class="co-nav__links"><a href="gants">Continuer mes achats</a><a href="https://wa.me/212691940422" target="_blank" rel="noopener">WhatsApp</a></div>
+    </div>
+  </header>
+
+  <main class="pdp" id="main" tabindex="-1" data-checkout>
+    <div class="co-grid" id="coGrid">
+      {summary}
+      <div class="co-main">
+        {form}
+      </div>
+    </div>
+    <section class="co-empty" id="coEmpty" aria-labelledby="coEmptyH" hidden>
+      <h1 id="coEmptyH" tabindex="-1">Votre panier est vide</h1>
+      <p>Ajoutez un article, puis revenez ici pour commander. Vous payez à la livraison, partout au Maroc.</p>
+      <div class="co-empty-links"><a class="btn btn--orange" href="gants">Gants</a><a class="btn btn--orange" href="protecteur-corporel">Protecteurs</a></div>
+    </section>
+    {guard}
+    <ul class="co-trust" aria-label="Nos engagements">
+      <li><h2>Paiement à la livraison</h2>Vous réglez en espèces, directement au livreur. Merci de préparer le montant exact.</li>
+      <li><h2>Partout au Maroc</h2>Livraison gratuite, sans minimum. Préparée sous 24 à 48&nbsp;h, livrée sous 24 à 72&nbsp;h selon votre ville.</li>
+      <li><h2>Retours sous 14&nbsp;jours</h2>7&nbsp;jours pour les articles à prix barré. Produit non utilisé, dans son emballage d’origine. <a href="cgv#remboursement" class="js-refund" aria-haspopup="dialog">Conditions de retour</a></li>
+    </ul>
+  </main>
+
+  <footer class="co-foot">
+    <p>© Knockout Boxing Gear</p>
+    <ul>
+      <li><a href="mentions-legales">Mentions légales</a></li>
+      <li><a href="cgv">CGV</a></li>
+      <li><a href="confidentialite">Confidentialité</a></li>
+    </ul>
+  </footer>
+
+  <script src="js/preview-only.js"></script>
+  <script src="/assets/meta-pixel.js?v=9a37a29a55"></script>
+  <script src="assets/search-index.js?v=1501fa8e8e"></script>
+  <script src="script.min.js?v=599f883f38"></script>
+  <script src="assets/refund.js?v=111f93a719"></script>
+  <link rel="stylesheet" href="/assets/onesignal-push.css?v=6e826e65f3">
+  <script src="/assets/onesignal-push.js?v=17ed28a279" defer></script>
+</body>
+</html>
+'''
+
+
+(ROOT / 'commande.html').write_text(checkout_page(), encoding='utf-8', newline='\n')
 
 used = {'script.min.js','assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
 for p in products:
