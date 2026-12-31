@@ -1,0 +1,4 @@
+# KO2 preview (GitHub Pages): never serve the launch copy, because its order form and admin are real
+exclude:
+  - A-PUBLIER
+  - "*.md"
