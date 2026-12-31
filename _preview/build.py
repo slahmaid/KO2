@@ -28,7 +28,7 @@ PREVIEW_ONLY = 'js/preview-only.js'
 del files[PREVIEW_ONLY]
 
 # a new address for each version of the CSS and JS, so browsers never keep an old copy
-pages = {p.name: p.read_text(encoding='utf-8') for p in ROOT.glob('*.html')}
+pages = {p.name: re.sub(r'("(?:css|js)/[\w.-]+)\?v=\w+', r'\1', p.read_text(encoding='utf-8')) for p in ROOT.glob('*.html')}
 ours = [n for n in files if n.startswith(('css/', 'js/'))]
 for page, html in pages.items():
     html = re.sub(rf'[ \t]*<script src="{PREVIEW_ONLY}"[^>]*></script>\r?\n?', '', html)

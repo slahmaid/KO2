@@ -71,21 +71,23 @@ svg { display: block; fill: currentColor; }
 .hero__bg:nth-child(3) { background: linear-gradient(110deg, #0a2360 12%, #1a48ad 44%, #ff7a00 66%, #ffa500 92%); }
 .hero[data-slide="1"] .hero__bg:nth-child(1), .hero[data-slide="2"] .hero__bg:nth-child(2), .hero[data-slide="3"] .hero__bg:nth-child(3) { opacity: 1; }
 .hero__art .hero__halftone { width: 100%; height: 100%; object-fit: cover; }
+/* image addresses are written in full here, never in a --variable: Safari looks for those in the wrong folder */
 /* the big word behind each product: RS 100, RS 11V, BODY SHIELD (drawn by _preview/build_marks.py).
    Its two parts stay on either side of the gloves, or stacked beside the vest. */
 .hero__art .hero__mark {
   inset: 13.94% 4.9% auto 3.9%;
   height: 13.726vw;
   background: var(--mark);
-  -webkit-mask: var(--a) 0 0 / auto 100% no-repeat, var(--b) 100% 0 / auto 100% no-repeat;
-          mask: var(--a) 0 0 / auto 100% no-repeat, var(--b) 100% 0 / auto 100% no-repeat;
+  -webkit-mask-position: 0 0, 100% 0; mask-position: 0 0, 100% 0;
+  -webkit-mask-size: auto 100%; mask-size: auto 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   opacity: 0;
   transform: translateY(14%);
   transition: opacity .35s, transform 0s .35s;
 }
-.hero__mark:nth-of-type(4) { --a: url("../assets/mark-rs.svg"); --b: url("../assets/mark-100.svg"); --mark: linear-gradient(90deg, #c99a35, #fff 70%); }
-.hero__mark:nth-of-type(5) { --a: url("../assets/mark-rs.svg"); --b: url("../assets/mark-11v.svg"); --mark: linear-gradient(90deg, #fff 35%, #555 60%); }
-.hero__mark:nth-of-type(6) { --a: url("../assets/mark-body.svg"); --b: url("../assets/mark-shield.svg"); --mark: linear-gradient(#fff, #fff); }
+.hero__mark:nth-of-type(4) { -webkit-mask-image: url("../assets/mark-rs.svg"), url("../assets/mark-100.svg"); mask-image: url("../assets/mark-rs.svg"), url("../assets/mark-100.svg"); --mark: linear-gradient(90deg, #c99a35, #fff 70%); }
+.hero__mark:nth-of-type(5) { -webkit-mask-image: url("../assets/mark-rs.svg"), url("../assets/mark-11v.svg"); mask-image: url("../assets/mark-rs.svg"), url("../assets/mark-11v.svg"); --mark: linear-gradient(90deg, #fff 35%, #555 60%); }
+.hero__mark:nth-of-type(6) { -webkit-mask-image: url("../assets/mark-body.svg"), url("../assets/mark-shield.svg"); mask-image: url("../assets/mark-body.svg"), url("../assets/mark-shield.svg"); --mark: linear-gradient(#fff, #fff); }
 .hero__art .hero__mark:nth-of-type(6) {
   --h: clamp(44px, 27svh - 115px, 8.4vw);
   height: calc(var(--h) * 2.14);
@@ -111,16 +113,17 @@ svg { display: block; fill: currentColor; }
 .hero__product:nth-last-child(1).is-on { transform: none; }
 .hero__product img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 28px 34px rgba(0, 0, 0, .32)); }
 /* light sweep over the product */
-.hero__product:nth-last-child(3) { --src: url("../assets/hero/rs100-blanc.webp"); }
-.hero__product:nth-last-child(2) { --src: url("../assets/hero/rs11v-noir.webp"); }
-.hero__product:nth-last-child(1) { --src: url("../assets/hero/body-shield-bleu.webp"); }
+.hero__product:nth-last-child(3)::after { -webkit-mask-image: url("../assets/hero/rs100-blanc.webp"); mask-image: url("../assets/hero/rs100-blanc.webp"); }
+.hero__product:nth-last-child(2)::after { -webkit-mask-image: url("../assets/hero/rs11v-noir.webp"); mask-image: url("../assets/hero/rs11v-noir.webp"); }
+.hero__product:nth-last-child(1)::after { -webkit-mask-image: url("../assets/hero/body-shield-bleu.webp"); mask-image: url("../assets/hero/body-shield-bleu.webp"); }
 .hero__product.is-on::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .5) 50%, transparent 62%) 160% 0 / 250% 100% no-repeat;
-  -webkit-mask: var(--src) center / contain no-repeat;
-          mask: var(--src) center / contain no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   animation: shine 1.4s 1s ease-in-out both;
 }
 @keyframes shine { to { background-position: -60% 0; } }

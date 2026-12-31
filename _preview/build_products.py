@@ -21,7 +21,7 @@ old = lambda name: site.read(names[name]).decode('utf-8').replace('\r\n', '\n')
 
 index_js = old('assets/search-index.js')
 products = json.loads(index_js[index_js.index('['):index_js.rindex(']') + 1])
-home = (ROOT / 'index.html').read_text(encoding='utf-8')
+home = re.sub(r'("(?:css|js)/[\w.-]+)\?v=\w+', r'\1', (ROOT / 'index.html').read_text(encoding='utf-8'))  # without the version stamps
 
 HIDDEN = re.compile(r'^(rpm|rnfl)')                       # sold out: never suggested
 WHITE = re.compile(r'^(rb1-|rb11-|rs1-|rpm|rnfl)')           # photos on a white background, not grey
@@ -1051,3 +1051,11 @@ public = ['', 'gants', 'protecteur-corporel', 'accessoires', 'catalog'] + [p['ur
 (ROOT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + ''.join(f'  <url><loc>https://knockoutboxinggear.com/{u}</loc></url>\n' for u in public) + '</urlset>\n', encoding='utf-8', newline='\n')
 print(f'{len(gone)} products off the site; {len(pages)} pages checked')
+
+# a new address for each version of our CSS and JS, so phones never mix a new page with old styles
+for path in ROOT.glob('*.html'):
+    raw = path.read_bytes()
+    new = re.sub(rb'"((?:css|js)/[\w.-]+)(?:\?v=\w+)?"',
+                 lambda m: b'"%s?v=%s"' % (m[1], hashlib.sha256((ROOT / m[1].decode()).read_bytes()).hexdigest()[:10].encode()), raw)
+    if new != raw:
+        path.write_bytes(new)
