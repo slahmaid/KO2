@@ -738,6 +738,60 @@ def contact_page():
 
 (ROOT / 'contact.html').write_text(contact_page(), encoding='utf-8', newline='\n')
 
+
+def about_page():
+    """Qui sommes-nous: the current page's story. Its "Nos champions" list is left out: it names world champions as if
+    they were the shop's own."""
+    src = old('a-propos.html')
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    data = ''.join('\n  ' + d for d in re.findall(r'<script type="application/ld\+json">.*?</script>', src, re.S))
+    main = '''<main class="pdp about" id="main" tabindex="-1">
+    <section class="about__hero" aria-labelledby="aboutTitle">
+      <div>
+        <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="./">Accueil</a></li><li><span aria-current="page">Qui sommes-nous</span></li></ol></nav>
+        <h1 id="aboutTitle">Tout a commencé avec M.&nbsp;Jamal, boxeur amateur</h1>
+        <p class="about__lead">Face à un équipement de qualité trop souvent inaccessible, il a fondé Knockout Boxing Gear pour apporter Rival au Maroc.</p>
+      </div>
+      <figure class="about__photo">
+        <img src="assets/boxeur-rs100.webp" width="760" height="760" fetchpriority="high" decoding="async" alt="Boxeur en garde dans une salle, avec casque et gants Rival">
+        <figcaption>Gants Rival RS100 Professional, noir et or</figcaption>
+      </figure>
+    </section>
+
+    <div class="about__story">
+      <section>
+        <h2>Une conviction, le ring</h2>
+        <p>M.&nbsp;Jamal connaissait le ring de l’intérieur. Sa mission est claire&nbsp;: apporter l’innovation Rival au Maroc, sans compromis sur la performance.</p>
+      </section>
+      <section>
+        <h2>La communauté qui grandit</h2>
+        <p>La réputation de Knockout s’est bâtie un athlète à la fois. Nous sommes proches du terrain, pas seulement des commandes, avec la même exigence partout au Maroc.</p>
+      </section>
+      <section>
+        <h2>Notre engagement</h2>
+        <p>Protection, durabilité, performance. Chaque produit Rival est choisi pour tenir la distance, round après round.</p>
+      </section>
+    </div>
+
+    <section class="about__people" aria-labelledby="aboutPeople">
+      <h2 id="aboutPeople">Des gens de boxe, pas des hommes d’affaires</h2>
+      <p>Nous comprenons ce que vous cherchez, parce que nous l’avons cherché nous-mêmes.</p>
+      <div class="about__links"><a class="btn btn--white" href="gants">Voir les gants</a><a class="btn btn--glass" href="contact">Nous contacter</a></div>
+      <img src="assets/hero/rs100-blanc.webp" alt="" loading="lazy" decoding="async">
+    </section>
+  </main>'''
+    return swap(lists['gants'],
+                (r'<title>.*?(?=\s*<link rel="icon")', seo + data),
+                (r'css/list\.css', 'css/about.css'),
+                (r'href="#produits">Aller aux produits', 'href="#main">Aller au contenu'),
+                (r'<a class="is-active" aria-current="page" href="gants"', '<a href="gants"'),
+                (r'<main.*?</main>', main),
+                (r'\s*<script src="js/list\.js"></script>', ''))
+
+
+(ROOT / 'a-propos.html').write_text(about_page(), encoding='utf-8', newline='\n')
+
 for name in LEGAL:
     (ROOT / f'{name}.html').write_text(legal_page(name), encoding='utf-8', newline='\n')
 
