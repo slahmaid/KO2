@@ -106,10 +106,8 @@ html.lenis { height: auto; }
 .pp-buy-now:hover, .cod-submit:hover:not(:disabled), .pp-notify-btn:hover { filter: brightness(1.1); }
 .pp-buy-now svg, .cod-submit svg { width: 22px; }
 .pp-buy-now-sub { margin-top: -12px; color: var(--muted); font-size: 15px; line-height: 22px; text-align: center; }
-.gw-chance { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--tint); font-size: 15px; line-height: 22px; }
-.gw-chance svg { flex: none; width: 22px; }
-.gw-chance a { text-decoration: underline; text-underline-offset: 3px; }
-.gw-bar { display: none; }
+/* prize draw notes that script.js still adds until 31 Dec 2026, 23:59: never shown on the new site */
+.gw-chance, .gw-bar { display: none !important; }
 
 .pdp__trust { display: grid; grid-template-columns: 1fr 1fr; margin-top: 24px; border-top: 1px solid var(--line); font-size: 15px; line-height: 22px; color: var(--muted); }
 .pdp__trust li { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); }

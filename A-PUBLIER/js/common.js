@@ -78,7 +78,6 @@ const MOVED = {
   '#plastrons': 'accessoires',
 };
 const openFromHash = () => {
-  if (location.hash === '#tirage') { location.replace('reglement-tirage-rb10'); return; }
   const moved = MOVED[location.hash];
   if (moved && document.getElementById(moved)) {
     history.replaceState(null, '', `#${moved}`);
