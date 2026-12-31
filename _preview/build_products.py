@@ -507,7 +507,103 @@ def thanks_page():
 (ROOT / 'commande.html').write_text(checkout_page(), encoding='utf-8', newline='\n')
 (ROOT / 'merci.html').write_text(thanks_page(), encoding='utf-8', newline='\n')
 
-used = {'script.min.js','assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
+
+def swap(text, *pairs):
+    """Regex replacements that must each match exactly once."""
+    for pattern, new in pairs:
+        text, n = re.subn(pattern, lambda m: new, text, flags=re.S)
+        assert n == 1, (n, pattern)
+    return text
+
+
+def account_page():
+    """Sign-in and customer area: the current page's forms, unchanged for assets/account.js, inside the new site's frame.
+    account.js still fills a loyalty points card; it is kept hidden because the script stops without it."""
+    src = old('compte.html')
+    form = lambda name: one(rf'<form class="cod cod--panel acct-form" id="{name}".*?</form>', src)
+    login = swap(form('loginForm'), (r'Créez-en un en 30&nbsp;secondes', 'Créez-en un'))
+    forgot = swap(form('forgotForm'), (r'← Retour', 'Retour'))
+    profile = swap(form('profileForm'),
+                   (r'\s*<p class="promo-tag">.*?</p>', ''),
+                   (r'(?<=Mes coordonnées</h2>)', '\n            <p class="acct-since" id="profileSince">Profil</p>'))
+    out = r'\s*<div class="acct-out">.*?</div>'
+    password = swap(form('passForm'), (out, ''), (r'Sécurité</h2>', 'Mot de passe</h2>'))
+    off = swap(one(r'<p class="merci-test" id="acctOff".*?</p>', src), (r'class="merci-test"', 'class="acct-off"'))
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    assert 'noindex' in seo
+    main = f'''<main class="pdp acct" id="main" tabindex="-1" data-account>
+    <div class="acct-top">
+      <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="./">Accueil</a></li><li><span aria-current="page">Mon compte</span></li></ol></nav>
+      <span id="acctTag" hidden></span>
+      <h1 id="acctTitle" tabindex="-1">Mon compte</h1>
+      <p class="acct-top__lead" id="acctLead">Connectez-vous pour suivre vos commandes et retrouver vos coordonnées. Le compte est facultatif&nbsp;: vous pouvez toujours commander sans.</p>
+    </div>
+    {off}
+    <noscript><p class="acct-off">L’espace client nécessite JavaScript. Vous pouvez nous écrire sur WhatsApp pour commander.</p></noscript>
+    <p class="sr-only" id="acctLive" role="status" aria-live="polite"></p>
+
+    <div class="acct-grid" id="acctGuest">
+      <div class="acct-forms">
+        {one(r'<div class="acct-tabs".*?</div>', src)}
+        <div class="acct-panel" role="tabpanel" id="loginPanel" aria-labelledby="tabLogin">
+        {login}
+        </div>
+        <div class="acct-panel" role="tabpanel" id="signupPanel" aria-labelledby="tabSignup" hidden>
+        {form('signupForm')}
+        </div>
+        {forgot}
+        {form('resetForm')}
+      </div>
+      <aside class="acct-why" aria-labelledby="acctWhyH">
+        <h2 id="acctWhyH">Pourquoi un compte&nbsp;?</h2>
+        <ul>
+          <li><strong>Commander plus vite</strong> Votre nom, votre téléphone et votre ville sont pré-remplis.</li>
+          <li><strong>Suivre vos commandes</strong> Confirmée, expédiée, livrée&nbsp;: vous voyez où elles en sont.</li>
+          <li><strong>Garder votre adresse</strong> Elle est transmise à notre équipe avec chaque commande.</li>
+        </ul>
+        <a class="btn btn--white" href="commande">Commander sans compte</a>
+      </aside>
+    </div>
+
+    <div class="acct-dash" id="acctDash" hidden>
+      <section class="acct-orders" aria-labelledby="ordersH">
+        <div class="acct-orders__head"><h2 id="ordersH">Mes commandes</h2><span id="ordersCount">Commandes</span></div>
+        <p class="acct-muted" id="ordersMsg">Chargement de vos commandes…</p>
+        <ol class="acct-olist" id="ordersList" aria-labelledby="ordersH"></ol>
+        <p class="acct-muted acct-small">Seules les commandes passées en étant connecté apparaissent ici. Une question&nbsp;? <a href="https://wa.me/212691940422" target="_blank" rel="noopener">Écrivez-nous sur WhatsApp</a> avec le numéro de la commande.</p>
+      </section>
+      <div class="acct-side">
+        {profile}
+        {password}
+        <div class="acct-out">
+          <button type="button" class="btn btn--orange" id="logoutBtn">Se déconnecter</button>
+          <button type="button" class="acct-link" id="logoutAllBtn">Se déconnecter de tous les appareils</button>
+        </div>
+      </div>
+      <div hidden><span id="pointsBal"></span><progress id="pointsProg"></progress><span id="pointsNext"></span><span id="pointsMsg"></span><ol id="pointsList"></ol></div>
+    </div>
+  </main>'''
+    page = swap(lists['gants'],
+                (r'<title>.*?(?=\s*<link rel="icon")', seo),
+                (r'css/list\.css', 'css/compte.css'),
+                (r'\s*<noscript><img alt="Meta Pixel".*?</noscript>', ''),
+                (r'href="#produits">Aller aux produits', 'href="#main">Aller au contenu'),
+                (r'<a class="is-active" aria-current="page" href="gants"', '<a href="gants"'),
+                (r'<a id="account" href="compte"', '<a id="account" href="compte" aria-current="page"'),
+                (r'<main.*?</main>', main),
+                (r'(?<=meta-pixel\.js\?v=9a37a29a55")', ' data-pageview="off"'),
+                (r'<script src="js/list\.js"></script>', '<script src="script.min.js?v=599f883f38"></script>\n  <script src="assets/account.js?v=3403fedba5"></script>'))
+    ids = re.findall(r'\sid="([^"]+)"', page)
+    assert len(ids) == len(set(ids)), {i for i in ids if ids.count(i) > 1}
+    needed = set(re.findall(r"\$\('(\w+)'\)", old('assets/account.js')))
+    assert needed <= set(ids), needed - set(ids)
+    return page
+
+
+(ROOT / 'compte.html').write_text(account_page(), encoding='utf-8', newline='\n')
+
+used = {'script.min.js', 'assets/account.js', 'assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
 for p in products:
     body = page(p)
     (ROOT / f"{p['url']}.html").write_text(body, encoding='utf-8', newline='\n')

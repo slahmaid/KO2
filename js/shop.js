@@ -327,4 +327,7 @@
   addEventListener('pageshow', (e) => { if (e.persisted) sync(); });
   render();
   paintAccount();
+  // signed in or out on the account page itself
+  const dash = $('acctDash');
+  if (dash) new MutationObserver(paintAccount).observe(dash, { attributes: true, attributeFilter: ['hidden'] });
 })();

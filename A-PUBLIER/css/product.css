@@ -3,7 +3,7 @@
 .pdp-page { --photo: #eeede9; /* background of the product photos */ --line: #e4dfd8; --cut: 20px; padding-top: 64px; font-family: "Archivo", Arial, sans-serif; background: #fff; }
 .pdp-page .nav { animation: none; }
 .pdp-page .nav__logo { color: #000; }
-.pdp-page .nav, .pdp-page .btn, .pdp-page .title, .pdp-page dialog:not(.sheet) { font-family: "Anton", Impact, sans-serif; }
+.pdp-page .nav, .pdp-page .footer, .pdp-page .btn, .pdp-page .title, .pdp-page dialog:not(.sheet) { font-family: "Anton", Impact, sans-serif; }
 .pdp-page .nav__links .is-active { background: var(--orange); }
 .pdp ul, .pdp ol, .pdp-page .sheet ul, .pdp-page .sheet ol { list-style: none; }
 :where(.pdp) :is(a, button, input, select, textarea) { font: inherit; color: inherit; }

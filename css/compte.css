@@ -1,0 +1,107 @@
+/* The "compte" page. Loaded after style.css and product.css; acct- and cod- classes and the ids belong to script.js and
+   assets/account.js. */
+.acct { max-width: calc(1240px + 2 * var(--pad)); padding-bottom: 96px; min-height: calc(100svh - 64px); margin: 0 auto; }
+.acct-top { padding: 24px 0 40px; }
+.pdp .acct-top h1 { margin-top: 20px; font-size: clamp(46px, 5.8vw, 88px); line-height: 1.2; letter-spacing: 0; text-transform: uppercase; overflow-wrap: anywhere; }
+.acct-top h1:focus { outline: 0; }
+.acct-top__lead { max-width: 60ch; margin-top: 8px; font-size: 18px; line-height: 29px; }
+/* these two forms have their own explanation */
+.acct:has(:is(#forgotForm, #resetForm):not([hidden])) .acct-top__lead { display: none; }
+.acct-off { margin-bottom: 32px; padding: 14px 16px; background: var(--tint); font-size: 16px; line-height: 25px; }
+.acct-off a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Signed out ---------- */
+.acct-grid { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: clamp(32px, 4.4vw, 72px); align-items: start; }
+.acct .cod { margin: 0; }
+/* the page title or the tab already says it; account.js still moves the focus there */
+#acctGuest .cod-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#acctGuest .cod-intro { margin-top: 0; }
+.acct-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.pdp .acct-tab {
+  min-height: 56px; padding: 8px 16px;
+  background: var(--panel);
+  font: 400 18px/1.25 "Anton", Impact, sans-serif; letter-spacing: .02em; text-transform: uppercase;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  transition: background-color .2s;
+}
+.pdp .acct-tab:hover { background: var(--panel-2); }
+.pdp .acct-tab[aria-selected="true"] { background: var(--orange); }
+.pdp .acct-tab:focus-visible { box-shadow: inset 0 0 0 3px var(--ink); }
+.cod-opt { color: var(--muted); font-weight: 400; }
+.acct-pass { position: relative; }
+.pdp .acct-pass input { padding-right: 58px; }
+.pdp .acct-eye { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 54px; height: 54px; color: var(--muted); }
+.pdp .acct-eye:hover, .pdp .acct-eye[aria-pressed="true"] { color: var(--ink); }
+.pdp .acct-eye[aria-pressed="true"] svg { fill: var(--orange); }
+.acct-eye svg { width: 24px; fill: none; }
+.acct-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.acct-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; line-height: 23px; cursor: pointer; }
+.acct-check input { flex: none; width: 20px; height: 20px; accent-color: var(--orange); }
+.pdp .acct-link { padding: 10px 0; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 24px; text-align: left; text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.pdp .acct-link:hover { text-decoration-color: var(--ink); }
+.pdp .acct-link:disabled { opacity: .5; }
+.acct .cod-legal { font-size: 15px; line-height: 23px; }
+.acct-ok { padding: 14px 16px; background: #e2f0e3; color: #1c5426; font-size: 15px; font-weight: 600; line-height: 23px; }
+
+.acct-why { padding: 40px; background: linear-gradient(var(--orange), var(--deep)); clip-path: polygon(48px 0, 100% 0, 100% calc(100% - 48px), calc(100% - 48px) 100%, 0 100%, 0 48px); }
+.pdp .acct-why h2 { margin: 12px 0 20px; font-size: 38px; line-height: 1.15; text-transform: uppercase; }
+.acct-why li { padding: 16px 0; border-top: 1px solid rgba(0, 0, 0, .22); font-size: 17px; line-height: 27px; }
+.acct-why li strong { display: block; font-size: 19px; }
+.acct-why .btn { margin-top: 16px; }
+
+/* ---------- Signed in ---------- */
+.acct-dash { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 64px clamp(32px, 4.4vw, 72px); align-items: start; }
+.acct-orders__head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+.pdp .acct-orders__head h2 { font-size: 34px; line-height: 1.15; text-transform: uppercase; }
+.acct-orders__head span { color: var(--muted); font-size: 16px; white-space: nowrap; }
+.acct-orders:has(#ordersList:empty) #ordersCount { display: none; }
+.acct-muted { padding: 20px 0; font-size: 17px; line-height: 27px; }
+.acct-small { color: var(--muted); font-size: 15px; line-height: 23px; }
+.acct-muted a { text-decoration: underline; text-underline-offset: 3px; }
+
+.acct-order { padding: 24px 0; border-bottom: 1px solid var(--line); }
+.acct-order-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.acct-order-id { font-size: 16px; }
+.acct-order-id > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.acct-order-id strong { font: 400 22px/1.3 "Anton", Impact, sans-serif; letter-spacing: .02em; }
+.acct-badge { flex: none; padding: 5px 14px; background: var(--panel-2); font-size: 15px; font-weight: 600; line-height: 22px; }
+.acct-badge--new { background: var(--tint); }
+.acct-badge--ok, .acct-badge--ship { background: var(--orange); }
+.acct-badge--done { background: #e2f0e3; color: #1c5426; }
+.acct-order-meta { color: var(--muted); font-size: 15px; line-height: 23px; }
+.acct-order-items { margin-top: 14px; font-size: 17px; line-height: 26px; }
+.acct-order-items li + li { margin-top: 8px; }
+.acct-order-items span { font-weight: 600; }
+.acct-order-items small { display: block; color: var(--muted); font-size: 15px; line-height: 22px; }
+.acct-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 20px; font-size: 15px; line-height: 20px; }
+.acct-steps li { padding-top: 10px; border-top: 6px solid var(--panel-2); color: var(--muted); }
+.acct-steps li:is(.is-past, .is-now) { border-color: var(--orange); color: var(--ink); }
+.acct-steps .is-now span { font-weight: 600; }
+.acct-steps small { display: block; color: var(--muted); font-size: 13px; line-height: 18px; }
+.acct-order-pts { display: none; } /* loyalty points: not offered on the new site */
+.acct-order-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 18px; font-size: 16px; line-height: 24px; }
+.acct-order-foot strong { font: 400 26px/1.2 "Anton", Impact, sans-serif; white-space: nowrap; }
+
+.acct-side { display: grid; gap: 24px; }
+.acct-since { margin-top: 4px; color: var(--muted); font-size: 15px; line-height: 23px; }
+.acct .cod-intro strong { font-weight: 600; overflow-wrap: anywhere; }
+.acct-user { position: absolute; left: -9999px; }
+#passForm .cod-field { grid-column: 1 / -1; }
+.pdp .acct-submit--dark { background: var(--ink); color: #fff; }
+.pdp .acct-submit--dark:hover:not(:disabled) { background: #333; filter: none; }
+.acct-submit--dark .cod-spin { border-color: rgba(255, 255, 255, .3); border-top-color: #fff; }
+.acct-out { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 0 4px; }
+
+@media (max-width: 900px) {
+  .acct { padding-bottom: 64px; }
+  .acct-top { padding: 16px 0 28px; }
+  .acct-top__lead { font-size: 17px; line-height: 27px; }
+  .acct-grid, .acct-dash { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .acct .cod { padding: 28px 20px; }
+  .acct-why { padding: 32px 24px 40px; }
+  .pdp .acct-orders__head h2 { font-size: 28px; }
+}
+@media (max-width: 560px) {
+  #signupForm .cod-field, #profileForm .cod-field { grid-column: 1 / -1; }
+  .pdp .acct-tab { padding: 8px; font-size: 16px; }
+}
