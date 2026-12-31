@@ -56,6 +56,9 @@ nav = nav.replace(' class="is-active"', '').replace(' aria-current="page"', '')
 footer = away(footer).replace('class="footer"', 'class="footer site-footer"')
 sellable = [p for p in products if p['price'] and p.get('inStock') is not False
             and not HIDDEN.match(p['url']) and p['url'] != DUPLICATE]
+# every list: sparring gloves first, starting with the RS100, then bag gloves, then protectors (same order in js/shop.js)
+RANK = ('rs100-', 'rs11v-', 'rs1-', 'rb')
+sellable.sort(key=lambda p: next((n for n, start in enumerate(RANK) if p['url'].startswith(start)), len(RANK)))
 
 
 def related(p):
@@ -235,6 +238,11 @@ def list_page(name, kind, content, faq_keys):
     seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
     seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
     data = '\n  '.join(re.findall(r'<script type="application/ld\+json">.*?</script>', src, re.S))
+    if name == 'gants':                                       # sparring first here too
+        for was, now in (('Sac et sparring', 'Sparring et sac'),
+                         ('gants de sac RB10, RB11 et gants de sparring RS100, RS11V, RS1 Pro', 'gants de sparring RS100, RS11V, RS1 Pro et gants de sac RB10, RB11')):
+            assert was in seo, was
+            seo, data = seo.replace(was, now), data.replace(was, now)
     menu = nav.replace(f'<a href="{name}"', f'<a class="is-active" aria-current="page" href="{name}"', 1)
     assert menu != nav
     crumbs = one(r'<nav class="crumbs".*?</nav>', src).replace('href="/"', 'href="./"')
@@ -313,33 +321,33 @@ assert len({p['price'] for p in vests}) == 1
 lists = {
     'gants': list_page('gants', 'gloves', f'''<section class="list__hero">
       <h1>Gants de boxe</h1>
-      <p>Sac ou sparring&nbsp;: choisissez selon votre entraînement.</p>
-      <img src="assets/hero/rs11v-noir.webp" alt="" fetchpriority="high" decoding="async">
+      <p>Sparring ou sac&nbsp;: choisissez selon votre entraînement.</p>
+      <img src="assets/hero/rs100-blanc.webp" alt="" fetchpriority="high" decoding="async">
     </section>
 
     <div class="list__bar" id="produits">
       <div class="list__types" role="group" aria-label="Filtrer par usage">
         <button type="button" class="list__type" data-type="" aria-pressed="true">Tous</button>
-        <button type="button" class="list__type" data-type="gants-de-sac" aria-pressed="false">Sac</button>
         <button type="button" class="list__type" data-type="gants-de-sparring" aria-pressed="false">Sparring</button>
+        <button type="button" class="list__type" data-type="gants-de-sac" aria-pressed="false">Sac</button>
       </div>
       <div class="list__picks">
         <label class="list__pick"><span>Taille en stock</span>
-          <select id="listSize"><option value="">Toutes</option><optgroup label="Sac" data-for="gants-de-sac">{options(bag)}</optgroup><optgroup label="Sparring" data-for="gants-de-sparring">{options(sparring)}</optgroup></select></label>
+          <select id="listSize"><option value="">Toutes</option><optgroup label="Sparring" data-for="gants-de-sparring">{options(sparring)}</optgroup><optgroup label="Sac" data-for="gants-de-sac">{options(bag)}</optgroup></select></label>
         <label class="list__pick"><span>Trier</span>
           <select id="listSort"><option value="">Notre sélection</option><option value="asc">Prix croissant</option><option value="desc">Prix décroissant</option></select></label>
       </div>
       <p class="sr-only" id="listCount" role="status"></p>
     </div>
 
-    <section class="rel list__group" id="gants-de-sac" aria-labelledby="sacTitle">
-      <div class="list__head"><h2 id="sacTitle">Gants de sac</h2><p>Pour le sac et les pattes d’ours, jamais contre un partenaire.</p></div>
-      {cards(bag)}
-    </section>
-
     <section class="rel list__group" id="gants-de-sparring" aria-labelledby="sparringTitle">
       <div class="list__head"><h2 id="sparringTitle">Gants de sparring</h2><p>Pour boxer avec un partenaire. Le sac lourd use leur rembourrage.</p></div>
       {cards(sparring)}
+    </section>
+
+    <section class="rel list__group" id="gants-de-sac" aria-labelledby="sacTitle">
+      <div class="list__head"><h2 id="sacTitle">Gants de sac</h2><p>Pour le sac et les pattes d’ours, jamais contre un partenaire.</p></div>
+      {cards(bag)}
     </section>''', ['sac-ou-sparring', 'tailles', 'authenticite', 'livraison', 'retours']),
     'protecteur-corporel': list_page('protecteur-corporel', 'vests', f'''<section class="list__hero">
       <h1>Protecteur corporel</h1>
@@ -921,7 +929,7 @@ VESTS = ' list--vests'
 
 (ROOT / 'catalog.html').write_text(shop_page(
     info('catalog', 'Catalogue Rival en stock | Knockout Boxing Gear',
-         'Gants de sac, gants de sparring et protecteurs corporels Rival en stock au Maroc. Livraison gratuite, paiement à la livraison.', 'banner-gants.jpg'),
+         'Gants de sparring, gants de sac et protecteurs corporels Rival en stock au Maroc. Livraison gratuite, paiement à la livraison.', 'banner-gants.jpg'),
     'Catalogue', f'''<section class="list__hero">
       <h1>Catalogue</h1>
       <p>Tout ce qui est en stock, sur une seule page.</p>
@@ -1009,6 +1017,8 @@ def prune(node):
         node = {k: prune(v) for k, v in node.items()}
         items = node.get('itemListElement')
         if node.get('@type') == 'ItemList' and items:
+            place = {p['url']: n for n, p in enumerate(sellable)}
+            items.sort(key=lambda x: place.get(str(x.get('url')).split('/')[-1], 999))
             for n, item in enumerate(items, 1):
                 item['position'] = n
             node['numberOfItems'] = len(items)

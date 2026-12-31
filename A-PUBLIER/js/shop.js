@@ -223,7 +223,10 @@
     'Pattes d’ours': 'patte pattes ours pao mitaine mitaines focus pads coach entraineur',
     Coquilles: 'coquille protection aine groin',
   };
-  const index = products.filter((p) => !hidden(p)).map((p, order) => ({
+  // equal matches: sparring gloves first, starting with the RS100, then bag gloves, then the rest
+  const RANK = [/^RS100/, /^RS11V/, /^RS1 /, /^RB/];
+  const rank = (p) => { const n = RANK.findIndex((r) => r.test(p.short)); return n < 0 ? RANK.length : n; };
+  const index = products.filter((p) => !hidden(p)).sort((a, b) => rank(a) - rank(b)).map((p, order) => ({
     p,
     order,
     fields: [
@@ -275,7 +278,6 @@
         score += s;
       }
       if (terms.length > 1 && whole.length >= 4 && compact.includes(whole)) score += 1;
-      if (p.best && p.inStock !== false) score += 0.2;
       found.push({ p, score, order });
     });
     const out = (p) => (p.inStock === false ? 1 : 0);
