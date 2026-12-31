@@ -12,7 +12,7 @@
   <link rel="preload" href="assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/admin.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
-  <link rel="stylesheet" href="css/admin.css?v=588d29b861">
+  <link rel="stylesheet" href="css/admin.css?v=85b9f94d5b">
 </head>
 <body class="adm-body">
 
@@ -100,7 +100,7 @@
       <div class="pager" id="pager"></div>
     </section>
 
-    <!-- ============ CLIENTS (customer accounts + loyalty points) ============ -->
+    <!-- ============ CLIENTS (customer accounts) ============ -->
     <section class="board cboard" id="clientsBoard" aria-label="Clients" hidden>
       <div class="tools">
         <div class="cstats" id="cstats"></div>
@@ -109,11 +109,10 @@
             <input type="search" id="cq" placeholder="Nom, e-mail, téléphone…  ( / )" aria-label="Rechercher un client" autocomplete="off" spellcheck="false"></label>
           <label class="sel"><span class="sr">Trier</span>
             <select id="csort" aria-label="Trier les clients">
-              <option value="bal">Solde de points décroissant</option>
+              <option value="last">Dernière commande</option>
               <option value="name">Nom A → Z</option>
               <option value="signup">Inscription la plus récente</option>
               <option value="spend">Achats livrés décroissants</option>
-              <option value="last">Dernière commande</option>
             </select></label>
           <button type="button" class="btn btn-ghost-d" id="cresetBtn">Effacer</button>
           <button type="button" class="btn btn-dark" id="ccsvBtn">Export CSV</button>
@@ -123,8 +122,7 @@
         <table class="otable ctable" id="ctable">
           <thead><tr>
             <th scope="col">Client</th><th scope="col">Téléphone</th><th scope="col">Ville</th><th scope="col">Inscrit le</th>
-            <th scope="col" class="num">Solde points</th><th scope="col" class="num">Achats livrés</th><th scope="col">Prochain palier</th>
-            <th scope="col" class="num">Commandes</th><th scope="col">Dernière commande</th>
+            <th scope="col" class="num">Achats livrés</th><th scope="col" class="num">Commandes</th><th scope="col">Dernière commande</th>
           </tr></thead>
           <tbody id="crows"></tbody>
         </table>
@@ -141,7 +139,7 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
-  <script src="js/preview-only.js?v=8e862e9ed4"></script>
-  <script src="assets/admin.js?v=822a807184"></script>
+  <script src="js/preview-only.js?v=c70899fc6a"></script>
+  <script src="js/admin.js?v=2c1c70ee92"></script>
 </body>
 </html>

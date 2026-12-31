@@ -984,7 +984,8 @@ print(f'{len(sellable)} product pages, {copied} files copied from the current si
 
 
 def admin_page():
-    """Private orders admin: the current page and assets/admin.js, unchanged, with css/admin.css on top.
+    """Private orders admin: the current page without the loyalty points, with css/admin.css on top.
+    Its script is js/admin.js, our own version of the current assets/admin.js (edit it by hand).
     Its Content-Security-Policy only gains the title font."""
     src = old('admin.html')
     mark = one(r'<svg viewBox="0 0 640 640".*?</svg>', nav + footer)
@@ -998,12 +999,17 @@ def admin_page():
                 (r'<link rel="icon"[^>]*>', '<link rel="icon" href="favicon.ico" sizes="any">'),
                 (r'<link rel="stylesheet" href="assets/admin\.css">', '<link rel="stylesheet" href="assets/admin.css">\n  ' + fonts + '\n  <link rel="stylesheet" href="css/admin.css">'),
                 (r'href="/" title="Voir le site"', 'href="./" title="Voir le site"'),
-                (r'(?=<script src="assets/admin\.js)', '<script src="js/preview-only.js"></script>\n  '))
+                (r'<script src="assets/admin\.js[^"]*">', '<script src="js/preview-only.js"></script>\n  <script src="js/admin.js">'),
+                (r'\(customer accounts \+ loyalty points\)', '(customer accounts)'),
+                (r'<option value="bal">[^<]*</option>\s*', ''),
+                (r'\s*<option value="last">[^<]*</option>', ''),
+                (r'(?=<option value="name">[^<]*</option>\s*<option value="signup">)', '<option value="last">Dernière commande</option>\n              '),
+                (r'<th scope="col" class="num">Solde points</th>', ''),
+                (r'<th scope="col">Prochain palier</th>\s*', ''))
 
 
 (ROOT / 'admin.html').write_text(admin_page(), encoding='utf-8', newline='\n')
-for name in ('assets/admin.js', 'assets/admin.css'):
-    (ROOT / name).write_bytes(site.read(names[name]))         # for the preview; build.py leaves them out
+(ROOT / 'assets/admin.css').write_bytes(site.read(names['assets/admin.css']))  # for the preview; build.py leaves it out
 
 # ---------- Nothing sold out, no draw and no link to an old page, anywhere ----------
 gone = {p['url'] for p in products if p not in sellable}

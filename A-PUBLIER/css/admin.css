@@ -16,7 +16,7 @@ body.adm-body { font-variation-settings: normal; }
 .kpi-v, .cstat b { line-height: 1.2; }
 
 /* small labels: plain text instead of spaced capitals */
-.fld > span, .kpi-l, .d-h, .d-id, .otable th, .fields dt, .pts-sum small, .date span, .kpi-s { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.fld > span, .kpi-l, .d-h, .d-id, .otable th, .fields dt, .date span, .kpi-s { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .chip, .pill, .qbtn, .sbtn, .seg button { font-weight: 600; font-size: 13px; letter-spacing: 0; text-transform: none; }
 
 /* square corners, cut buttons */
@@ -29,7 +29,7 @@ body.adm-body { font-variation-settings: normal; }
 .btn-ghost, .btn-ghost-d, .qbtn.x { color: #111; background: var(--panel-2); box-shadow: none; }
 .btn-ghost:hover, .btn-ghost-d:hover, .qbtn.x:hover { color: #111; background: #d9d2ca; box-shadow: none; }
 .seg, .seg button, .chip, .chip b, .search, .date, .sel, .views, .views button, .views button b, .fld input, .login-err, .item, .sbtn, .fields div, .note textarea,
-.pts-sum div, .pts-adj input, .corder, .toast, .new-tag, .gone-tag, .c-id .new-tag { border-radius: 0; }
+.corder, .toast, .new-tag, .gone-tag, .c-id .new-tag { border-radius: 0; }
 .chip { height: 38px; } .chip.on { background: var(--orange); color: #111; } .chip.on b { background: #fff; }
 .seg button { height: 36px; } .seg button.on { background: #111; }
 .c-id .new-tag { color: #111; background: var(--orange); font-size: 12px; letter-spacing: 0; }
@@ -81,4 +81,14 @@ button.kpi:hover { transform: none; box-shadow: inset 0 0 0 2px #111; }
   .top .btn-ghost { width: 40px; height: 40px; }
   .btn, .qbtn { min-height: 40px; }
   .top-title .top-tag { display: none; }
+}
+
+/* clients: accounts and orders only */
+.cstats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.d-file { justify-self: start; }
+.d-muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
+@media (max-width: 760px) {
+  .cstat:last-child { grid-column: 1 / -1; }
+  .cstats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ctable tbody tr { grid-template-areas: "who who" "tel city" "since spend" "ord last"; }
 }

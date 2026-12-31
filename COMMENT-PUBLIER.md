@@ -25,3 +25,7 @@ Envoyer de la même façon le fichier `_ancienne-page-accueil/index.html`. Pour 
 ## Pour les outils du dépôt
 
 `_ops/build-min.js --check` et les scripts `pass*-assert.py` contrôlent les anciennes pages : ils peuvent signaler les nouvelles comme des erreurs.
+
+## Admin des commandes
+
+La nouvelle page `admin.html` utilise `js/admin.js` (sans points fidélité). Après la mise en ligne, l'ancien `assets/admin.js` ne sert plus et peut être supprimé. Garder `assets/admin.css`.

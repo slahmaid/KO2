@@ -1,4 +1,4 @@
-/* Knockout Boxing Gear — panneau admin des commandes.
+/* Knockout Boxing Gear — panneau admin des commandes (new site: orders and customer accounts only).
    Talks to the same Google Apps Script web app as the shop (action + key, text/plain POST).
    The admin key is checked by Google, server-side; it is never stored in the site files. */
 (function () {
@@ -42,8 +42,8 @@
     period: localStorage.getItem(LS_PERIOD) || 'today', status: 'all', q: '', from: '', to: '', sort: 'new', page: 0,
     open: null, pending: {}, seen: readSeen(), freshIds: new Set(), clients: {},
     view: location.hash === '#clients' ? 'clients' : 'orders', back: null,
-    // « Clients » view: every customer account with its points balance (action 'clients'), one account's file (action 'client')
-    cl: { list: [], loaded: false, busy: false, stale: false, q: '', sort: 'bal', page: 0, open: null, detail: {}, error: '' }
+    // « Clients » view: every customer account (action 'clients'), one account's file (action 'client')
+    cl: { list: [], loaded: false, busy: false, stale: false, q: '', sort: 'last', page: 0, open: null, detail: {}, error: '' }
   };
 
   // ---------- utils ----------
@@ -90,7 +90,7 @@
     }
     // The new script always answers with a known admin error code or `version`; anything else
     // (e.g. the old script's {ok:false,error:'missing fields'} or {ok:true,service:…}) means old code.
-    const KNOWN = ['bad_key', 'expired', 'locked', 'no_admin_key', 'bad_action', 'server', 'not_found', 'bad_status', 'busy', 'bad_points', 'bad_reason'];
+    const KNOWN = ['bad_key', 'expired', 'locked', 'no_admin_key', 'bad_action', 'server', 'not_found', 'bad_status', 'busy'];
     // an older script (before the Clients view) answers 'bad_action' to 'clients' / 'client'
     if (data && data.ok !== true && data.error === 'bad_action' && (action === 'clients' || action === 'client')) throw new ApiError('old_clients', data);
     if (!data || typeof data !== 'object') throw new ApiError('bad_reply');
@@ -118,9 +118,7 @@
       case 'old_clients': return 'Vue indisponible : le script Google n\'est pas à jour. Collez le nouveau order-apps-script.gs dans Apps Script, puis Déployer › Gérer les déploiements › crayon › Version : Nouvelle version › Déployer.';
       case 'busy': return 'Le script est occupé, réessayez dans quelques secondes.';
       case 'bad_status': return 'Statut refusé par le script.';
-      case 'bad_points': return 'Montant de points refusé : un nombre entier, positif ou négatif, non nul (100 000 au plus).';
-      case 'bad_reason': return 'Indiquez un motif (3 caractères minimum).';
-      case 'no_endpoint': return 'Adresse du script manquante dans assets/admin.js (ADMIN_ENDPOINT).';
+      case 'no_endpoint': return 'Adresse du script manquante dans js/admin.js (ADMIN_ENDPOINT).';
       case 'server': return 'Erreur du script Google : ' + (e.data.detail || '');
       default: return 'Erreur : ' + (c || 'inconnue');
     }
@@ -135,6 +133,17 @@
     el.toasts.appendChild(t);
     while (el.toasts.children.length > 4) el.toasts.firstChild.remove();
     setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, err ? 6000 : 3200);
+  }
+
+  // The Google script still writes loyalty lines on some orders: they are not shown here.
+  // The one it puts in the private note is kept aside, and sent back when the note is saved.
+  const OLD_LINE = /^(Fidélité|Points fidélité) /;
+  function tidy(o) {
+    const lines = String(o.note || '').split('\n');
+    o.noteKept = lines.filter((l) => OLD_LINE.test(l)).join('\n');
+    o.note = lines.filter((l) => !OLD_LINE.test(l)).join('\n').trim();
+    o.hist = (o.hist || []).filter((h) => !OLD_LINE.test(h.note || ''));
+    return o;
   }
 
   // ---------- session ----------
@@ -188,7 +197,7 @@
       const wasLoaded = S.loaded;
       const list = (d.orders || []).map((o) => {
         const p = S.pending[o.id];
-        return p ? Object.assign(o, { statut: p.to }) : o;
+        return tidy(p ? Object.assign(o, { statut: p.to }) : o);
       });
       S.orders = list;
       S.clients = d.clients && typeof d.clients === 'object' ? d.clients : {};
@@ -197,6 +206,7 @@
       if (wasLoaded && fresh.length) toast(fresh.length === 1 ? 'Nouvelle commande : ' + fresh[0].id + ' — ' + fresh[0].nom : fresh.length + ' nouvelles commandes');
       S.loaded = true; S.failing = false; S.lastSync = Date.now();
       render();
+      if (S.view === 'clients') renderClients();
       if (S.open) { const o = byId(S.open); if (o) renderDrawer(o, true); }
       setSync('ok');
       if (manual) toast('Commandes à jour (' + list.length + ')');
@@ -376,8 +386,6 @@
     const ta = el.drawer.querySelector('textarea');
     const editing = fromRefresh && ta && (document.activeElement === ta || ta.value !== ta.defaultValue);
     const draft = editing ? ta.value : null;
-    const pd = el.drawer.querySelector('#ptsDelta'), pr = el.drawer.querySelector('#ptsReason');
-    const ptsDraft = fromRefresh && pd && pr && (pd.value || pr.value) ? { d: pd.value, r: pr.value, f: document.activeElement && document.activeElement.id } : null;
     const its = items(o);
     const disc = Math.round(o.sousTotal * (o.remise || 0) / 100);
     const tel = digits(o.tel);
@@ -397,9 +405,9 @@
       '</div><div class="tots"><div><span>Sous-total</span><span>' + dh(o.sousTotal) + '</span></div>' +
         (o.remise ? '<div><span>Remise ' + esc(o.promo || '') + ' (' + o.remise + ' %)</span><span>− ' + dh(disc) + '</span></div>' : '') +
         '<div><span>Livraison</span><span>' + (o.livraison ? dh(o.livraison) : 'Offerte') + '</span></div>' +
-        (o.points ? '<div class="pts-line"><span>Points fidélité utilisés</span><span>− ' + dh(o.points) + '</span></div>' : '') +
+        (o.points ? '<div><span>Déduction</span><span>− ' + dh(o.points) + '</span></div>' : '') +
         '<div class="grand"><span>Total à encaisser</span><span>' + dh(o.total) + '</span></div></div></div>' +
-      ptsCard(o) +
+      accountCard(o) +
       '<div class="d-card note"><div class="d-row"><span class="d-h">Note interne</span><small>' + (o.maj ? 'Mis à jour le ' + esc(o.maj) : '') + '</small></div>' +
         '<textarea id="noteTa" maxlength="1000" placeholder="Ex. rappeler après 18 h, adresse précise…">' + esc(o.note) + '</textarea>' +
         '<div class="d-row"><small>Visible uniquement dans l\'admin et l\'onglet Gestion.</small><button type="button" class="btn btn-dark" data-note>Enregistrer la note</button></div></div>' +
@@ -407,66 +415,18 @@
       '<div class="d-card"><span class="d-h">Ligne de la feuille « Commandes »</span><dl class="fields">' +
         [['Reçue le', o.recu], ['N° commande', o.id], ['Nom', o.nom], ['Téléphone', o.tel], ['Ville', o.ville], ['Articles', o.articles, 1], ['Taille', o.taille], ['Couleur', o.couleur],
          ['Nb articles', o.nb], ['Sous-total (DH)', o.sousTotal], ['Code promo', o.promo || '—'], ['Remise (%)', o.remise], ['Livraison (DH)', o.livraison], ['Total (DH)', o.total],
-         ['Compte client', o.client || '—'], ['Points utilisés (DH)', o.points || 0], ['Source (pub)', o.source || '—', 1]]
+         ['Compte client', o.client || '—'], ['Source (pub)', o.source || '—', 1]]
           .map((f) => '<div' + (f[2] ? ' class="wide"' : '') + '><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') +
       '</dl></div>';
     if (draft != null) { const nt = el.drawer.querySelector('textarea'); nt.value = draft; }
-    if (ptsDraft) {
-      const d2 = el.drawer.querySelector('#ptsDelta'), r2 = el.drawer.querySelector('#ptsReason');
-      if (d2 && r2) { d2.value = ptsDraft.d; r2.value = ptsDraft.r; const f = ptsDraft.f && el.drawer.querySelector('#' + ptsDraft.f); if (f) f.focus({ preventScroll: true }); }
-    }
   }
 
-  // ---------- loyalty points (orders placed while signed in to a customer account) ----------
-  const PTS_TYPES = { gain: 'Gagnés', retrait: 'Retirés', utilisation: 'Utilisés', remboursement: 'Rendus', ajustement: 'Ajustement' };
-  function sgn(n) { n = Math.round(Number(n) || 0); return (n > 0 ? '+' : n < 0 ? '−' : '') + dh(Math.abs(n)); }
-  function ptsCard(o) {
-    if (!o.client) return '<div class="d-card pts"><span class="d-h">Fidélité</span><small class="pts-muted">Commande passée sans compte client : pas de points fidélité.</small></div>';
-    const c = S.clients[o.client];
-    if (!c) return '<div class="d-card pts"><span class="d-h">Fidélité</span><small class="pts-muted">Compte ' + esc(o.client) + ' : solde indisponible (actualisez).</small></div>';
-    const mine = o.statut === 'Livrée' ? (o.pointsEarned ? sgn(o.pointsEarned) + ' crédités (livrée)' : 'aucun palier franchi') : 'crédités quand elle sera « Livrée »';
-    const hist = ptsHist(c.history);
-    return '<div class="d-card pts"><div class="d-row"><span class="d-h">Fidélité · compte client</span><small>' + esc(c.email || o.client) + (c.gone ? ' (compte supprimé)' : '') + '</small></div>' +
-      '<div class="pts-sum"><div><small>Solde</small><b class="' + (c.balance < 0 ? 'neg' : '') + '">' + esc(dh(c.balance)) + '</b></div>' +
-        '<div><small>Achats livrés comptés</small><b>' + esc(dh(c.spend)) + '</b></div>' +
-        '<div><small>Prochain palier</small><b>dans ' + esc(dh(c.next)) + '</b></div></div>' +
-      '<small class="pts-muted">Cette commande : ' + (o.points ? esc(dh(o.points)) + ' de points utilisés · ' : '') + 'points ' + esc(mine) + '. ' +
-        esc(dh(c.reward || 50)) + ' tous les ' + esc(dh(c.step || 1500)) + ' d\'achats livrés ; « Retournée » les retire, « Annulée » / « Retournée » rendent les points utilisés.</small>' +
-      (hist ? '<ul class="hist pts-hist">' + hist + '</ul>' : '<small class="pts-muted">Aucun mouvement de points.</small>') +
-      '<button type="button" class="btn btn-ghost-d pts-file" data-client="' + esc(o.client) + '">Fiche client complète ›</button>' +
-      (c.gone ? '' : ptsForm());
-  }
-  function ptsHist(rows) {
-    return (rows || []).map((r) => '<li><span><b>' + esc(PTS_TYPES[r.type] || 'Ajustement') + ' ' + esc(sgn(r.pts)) + '</b>' +
-      (r.order ? ' · ' + esc(r.order) : '') + '<br><small>' + esc(r.motif || r.label || '') + '</small></span><time>' + esc(r.at || '') + '<br>solde ' + esc(dh(r.solde)) + '</time></li>').join('');
-  }
-  function ptsForm() {
-    return '<form class="pts-adj" data-pts novalidate><span class="d-h">Ajustement manuel</span>' +
-      '<div class="pts-adj-row"><label for="ptsDelta">Points (DH)</label><input id="ptsDelta" type="number" step="1" inputmode="numeric" placeholder="+50 ou -50" required>' +
-      '<label for="ptsReason">Motif</label><input id="ptsReason" type="text" maxlength="200" placeholder="Ex. geste commercial, erreur de saisie…" required></div>' +
-      '<div class="d-row"><small>Écrit dans l\'onglet « Points » avec le motif (le client voit « Ajustement par notre équipe »).</small><button type="submit" class="btn btn-dark">Ajuster le solde</button></div></form>';
-  }
-  async function adjustPoints(id, form) {
-    const o = byId(id); if (!o || !o.client) return;
-    const delta = Number(form.querySelector('#ptsDelta').value);
-    const reason = form.querySelector('#ptsReason').value.trim();
-    if (!Number.isInteger(delta) || !delta) { toast('Indiquez un nombre entier de points, ex. 50 ou -50.', true); form.querySelector('#ptsDelta').focus(); return; }
-    if (reason.length < 3) { toast('Indiquez un motif (3 caractères minimum).', true); form.querySelector('#ptsReason').focus(); return; }
+  // orders placed while signed in to a customer account
+  function accountCard(o) {
+    if (!o.client) return '';
     const c = S.clients[o.client] || {};
-    if (!window.confirm((delta > 0 ? 'Ajouter ' : 'Retirer ') + Math.abs(delta) + ' DH de points ' + (delta > 0 ? 'à ' : 'à ') + (c.email || o.client) + ' ?\nMotif : ' + reason)) return;
-    const btn = form.querySelector('button[type="submit"]');
-    btn.disabled = true; btn.textContent = 'Enregistrement…';
-    try {
-      const d = await api('points_adjust', { client: o.client, delta: delta, reason: reason, order: o.id });
-      if (d.client) S.clients[o.client] = d.client;
-      patchClient(o.client, d.client);
-      toast('Points ajustés : ' + sgn(delta) + ' · solde ' + dh(d.client ? d.client.balance : 0));
-      if (S.open === id) renderDrawer(o);
-    } catch (e) {
-      toast('Ajustement non enregistré. ' + errText(e), true);
-      if (e.code === 'bad_key' || e.code === 'expired' || e.code === 'locked') { dropKey(); showLogin(errText(e)); return; }
-      btn.disabled = false; btn.textContent = 'Ajuster le solde';
-    }
+    return '<div class="d-card"><div class="d-row"><span class="d-h">Compte client</span><small>' + esc(c.email || o.client) + (c.gone ? ' (compte supprimé)' : '') + '</small></div>' +
+      '<button type="button" class="btn btn-ghost-d d-file" data-client="' + esc(o.client) + '">Fiche client complète ›</button></div>';
   }
 
   // ---------- actions ----------
@@ -482,13 +442,10 @@
       const d = await api('update', { id: id, status: to });
       delete S.pending[id];
       const cur = byId(id);
-      if (cur) Object.assign(cur, d.order);
-      if (d.clients) { Object.assign(S.clients, d.clients); Object.keys(d.clients).forEach((k) => patchClient(k, d.clients[k])); }
+      if (cur) Object.assign(cur, tidy(d.order));
+      if (d.clients) Object.assign(S.clients, d.clients);
       if (cur && cur.client) { S.cl.stale = true; delete S.cl.detail[cur.client]; }
-      const seenN = {};
-      (prev.hist || []).forEach((h) => { if (h.note) seenN[h.at + h.note] = (seenN[h.at + h.note] || 0) + 1; });
-      const moved = ((d.order && d.order.hist) || []).filter((h) => h.note && h.by === 'serveur' && !(seenN[h.at + h.note]-- > 0)).map((h) => h.note);
-      toast(id + ' → ' + to + (moved.length ? ' · ' + moved.join(' ') : ''));
+      toast(id + ' → ' + to);
     } catch (e) {
       delete S.pending[id];
       const cur = byId(id);
@@ -505,8 +462,8 @@
     if (note === (o.note || '')) { toast('Note inchangée'); return; }
     btn.disabled = true; btn.textContent = 'Enregistrement…';
     try {
-      const d = await api('update', { id: id, note: note });
-      Object.assign(o, d.order);
+      const d = await api('update', { id: id, note: [note, o.noteKept].filter(Boolean).join('\n') });
+      Object.assign(o, tidy(d.order));
       if (d.clients) Object.assign(S.clients, d.clients);
       toast('Note enregistrée · ' + id);
       if (S.open === id) renderDrawer(o);
@@ -531,8 +488,9 @@
   function exportCsv() {
     const list = filtered().list;
     if (!list.length) { toast('Rien à exporter', true); return; }
-    const head = ['Reçue le', 'N° commande', 'Nom', 'Téléphone', 'Ville', 'Articles', 'Taille', 'Couleur', 'Nb articles', 'Sous-total (DH)', 'Code promo', 'Remise (%)', 'Livraison (DH)', 'Total (DH)', 'Statut', 'Note interne', 'Mis à jour le', 'Compte client', 'Points utilisés (DH)', 'Points gagnés (DH)', 'Source (pub)'];
-    const lines = [head].concat(list.map((o) => [o.recu, o.id, o.nom, o.tel, o.ville, o.articles, o.taille, o.couleur, o.nb, o.sousTotal, o.promo, o.remise, o.livraison, o.total, o.statut, o.note, o.maj, o.client || '', o.points || 0, o.pointsEarned || 0, o.source || '']));
+    const cut = list.some((o) => o.points);                     // old orders with a deduction: without it the total would not add up
+    const head = ['Reçue le', 'N° commande', 'Nom', 'Téléphone', 'Ville', 'Articles', 'Taille', 'Couleur', 'Nb articles', 'Sous-total (DH)', 'Code promo', 'Remise (%)', 'Livraison (DH)', 'Total (DH)', 'Statut', 'Note interne', 'Mis à jour le', 'Compte client', 'Source (pub)'].concat(cut ? ['Déduction (DH)'] : []);
+    const lines = [head].concat(list.map((o) => [o.recu, o.id, o.nom, o.tel, o.ville, o.articles, o.taille, o.couleur, o.nb, o.sousTotal, o.promo, o.remise, o.livraison, o.total, o.statut, o.note, o.maj, o.client || '', o.source || ''].concat(cut ? [o.points || 0] : [])));
     const csv = '\ufeff' + lines.map((r) => r.map(csvCell).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -542,13 +500,14 @@
     toast(list.length + ' commande' + (list.length > 1 ? 's' : '') + ' exportée' + (list.length > 1 ? 's' : '') + ' (CSV)');
   }
 
-  // ---------- « Clients » view: customer accounts and their loyalty points ----------
+  // ---------- « Clients » view: customer accounts ----------
   // The script only ever sends whitelisted profile fields (never password hashes, salts, sessions or reset tokens).
+  // what a customer has bought and received, from the orders themselves
+  function bought(id) { return S.orders.reduce((m, o) => m + (o.client === id && o.statut === 'Livrée' ? o.total : 0), 0); }
   const CSORT = {
-    bal: (a, b) => (b.balance - a.balance) || (b.spend - a.spend) || (b.creeTs - a.creeTs),
     name: (a, b) => (a.nom || a.email || '').localeCompare(b.nom || b.email || '', 'fr', { sensitivity: 'base' }),
     signup: (a, b) => (b.creeTs - a.creeTs) || CSORT.name(a, b),
-    spend: (a, b) => (b.spend - a.spend) || (b.balance - a.balance),
+    spend: (a, b) => (bought(b.id) - bought(a.id)) || CSORT.name(a, b),
     last: (a, b) => (b.lastOrderTs - a.lastOrderTs) || CSORT.name(a, b)
   };
   function setView(v, quiet) {
@@ -578,14 +537,6 @@
       if (manual || S.view === 'clients') toast(errText(e), true);
     } finally { S.cl.busy = false; el.refresh.classList.remove('spin'); }
   }
-  // fold a fresh points summary (from 'update' / 'points_adjust') into the list without a reload
-  function patchClient(id, c) {
-    if (!id || !c) return;
-    const row = S.cl.list.find((x) => x.id === id);
-    if (row) ['balance', 'spend', 'earned', 'progress', 'next', 'step', 'reward'].forEach((k) => { if (c[k] != null) row[k] = c[k]; });
-    S.cl.stale = true;
-    if (S.view === 'clients') renderClients();
-  }
   function cMatch(c) {
     if (!S.cl.q) return true;
     const q = norm(S.cl.q), qd = digits(S.cl.q);
@@ -594,7 +545,7 @@
     const telOk = qd.length >= 3 && /^[\d\s+().-]+$/.test(S.cl.q) && (digits(c.tel).indexOf(qd) >= 0 || wa212(c.tel).indexOf(qd) >= 0);
     return textOk || telOk;
   }
-  function cFiltered() { return S.cl.list.filter(cMatch).sort(CSORT[S.cl.sort] || CSORT.bal); }
+  function cFiltered() { return S.cl.list.filter(cMatch).sort(CSORT[S.cl.sort] || CSORT.last); }
   function renderClients() {
     const all = S.cl.list;
     el.clientsN.hidden = !S.cl.loaded; el.clientsN.textContent = S.cl.loaded ? String(all.length) : '';
@@ -604,33 +555,27 @@
       el.cstats.innerHTML = '';
       el.cpager.innerHTML = '';
       if (S.cl.error) { el.crows.innerHTML = ''; el.cempty.hidden = false; el.cempty.innerHTML = '<strong>Chargement impossible</strong>' + esc(S.cl.error); }
-      else { el.cempty.hidden = true; el.crows.innerHTML = Array.from({ length: 6 }, () => '<tr class="skel">' + '<td></td>'.repeat(9) + '</tr>').join(''); }
+      else { el.cempty.hidden = true; el.crows.innerHTML = Array.from({ length: 6 }, () => '<tr class="skel">' + '<td></td>'.repeat(7) + '</tr>').join(''); }
       return;
     }
     const live = all.filter((c) => !c.gone);
-    const owed = all.reduce((m, c) => m + Math.max(0, c.balance), 0);
-    const withPts = all.filter((c) => c.balance > 0).length;
-    const spend = all.reduce((m, c) => m + (c.spend || 0), 0);
+    const buyers = all.filter((c) => c.orders > 0).length;
+    const spend = all.reduce((m, c) => m + bought(c.id), 0);
     const stat = (l, v, s, cls) => '<div class="cstat' + (cls ? ' ' + cls : '') + '"><span class="kpi-l">' + esc(l) + '</span><b>' + v + '</b><small>' + esc(s) + '</small></div>';
     el.cstats.innerHTML =
       stat('Comptes clients', num(live.length), all.length > live.length ? (all.length - live.length) + ' supprimé(s) avec historique' : 'inscrits sur le site', 'dark') +
-      stat('Points à honorer', num(owed) + '<small>DH</small>', 'somme des soldes positifs', 'red') +
-      stat('Clients avec un solde', num(withPts), 'solde > 0 DH') +
-      stat('Achats livrés comptés', num(spend) + '<small>DH</small>', '50 DH de points par 1 500 DH');
+      stat('Clients avec commande', num(buyers), 'au moins une commande avec leur compte') +
+      stat('Achats livrés', num(spend) + '<small>DH</small>', 'commandes livrées avec un compte', 'red');
     const list = cFiltered();
     const pages = Math.max(1, Math.ceil(list.length / CPAGE));
     if (S.cl.page >= pages) S.cl.page = pages - 1;
     const slice = list.slice(S.cl.page * CPAGE, S.cl.page * CPAGE + CPAGE);
     el.crows.innerHTML = slice.map(cRowHtml).join('');
     el.cempty.hidden = !!slice.length;
-    if (!slice.length) el.cempty.innerHTML = all.length ? '<strong>Aucun résultat</strong>Aucun client ne correspond à la recherche.' : '<strong>Aucun compte client</strong>Les comptes créés sur compte apparaîtront ici.';
+    if (!slice.length) el.cempty.innerHTML = all.length ? '<strong>Aucun résultat</strong>Aucun client ne correspond à la recherche.' : '<strong>Aucun compte client</strong>Les comptes créés sur le site apparaîtront ici.';
     el.cpager.innerHTML = '<span>' + (list.length ? (S.cl.page * CPAGE + 1) + '–' + (S.cl.page * CPAGE + slice.length) + ' sur ' + list.length : '0') + ' client' + (list.length > 1 ? 's' : '') +
       (list.length !== all.length ? ' (filtrés, ' + all.length + ' au total)' : '') + '</span>' +
       (pages > 1 ? '<span class="pg"><button type="button" class="btn btn-ghost-d" data-pg="-1"' + (S.cl.page ? '' : ' disabled') + '>‹ Préc.</button><button type="button" class="btn btn-ghost-d" data-pg="1"' + (S.cl.page < pages - 1 ? '' : ' disabled') + '>Suiv. ›</button></span>' : '');
-  }
-  function progressHtml(c) {
-    return '<progress class="cprog" max="' + esc(c.step || 1500) + '" value="' + esc(c.progress || 0) + '" aria-label="' + esc(num(c.progress) + ' DH sur ' + num(c.step || 1500)) + '"></progress>' +
-      '<small>' + esc(num(c.progress)) + ' / ' + esc(num(c.step || 1500)) + ' · encore ' + esc(dh(c.next)) + '</small>';
   }
   function cRowHtml(c) {
     return '<tr data-cid="' + esc(c.id) + '" class="' + (S.cl.open === c.id ? 'is-open' : '') + (c.gone ? ' is-gone' : '') + '" tabindex="0">' +
@@ -638,9 +583,7 @@
       '<td class="c-tel">' + esc(c.tel || '—') + '</td>' +
       '<td class="c-city">' + esc(c.ville || '—') + '</td>' +
       '<td class="c-date c-since"><span class="m-l">Inscrit le </span>' + esc(c.cree || '—') + '</td>' +
-      '<td class="num c-bal"><b class="' + (c.balance < 0 ? 'neg' : c.balance > 0 ? 'pos' : '') + '">' + dh(c.balance) + '</b><small class="m-l">points</small></td>' +
-      '<td class="num c-spend"><span class="m-l">Achats livrés </span>' + dh(c.spend) + '</td>' +
-      '<td class="c-prog">' + progressHtml(c) + '</td>' +
+      '<td class="num c-spend"><span class="m-l">Achats livrés </span>' + dh(bought(c.id)) + '</td>' +
       '<td class="num c-ord"><span class="m-l">Commandes </span>' + esc(c.orders) + (c.orders !== c.active ? '<small> (' + esc(c.active) + ' actives)</small>' : '') + '</td>' +
       '<td class="c-last"><span class="m-l">Dernière </span>' + (c.lastOrder ? esc(c.lastOrder) : '—') + '</td></tr>';
   }
@@ -659,7 +602,6 @@
     try {
       const d = await api('client', { client: id });
       S.cl.detail[id] = d;
-      if (d.client) { S.clients[id] = Object.assign({}, d.client, { history: (d.client.history || []).slice(0, 25) }); patchClient(id, d.client); S.cl.stale = false; }
     } catch (e) {
       if (e.code === 'bad_key' || e.code === 'expired' || e.code === 'locked') { dropKey(); showLogin(errText(e)); return; }
       S.cl.detail[id] = { error: errText(e) };
@@ -671,7 +613,6 @@
     const row = S.cl.list.find((x) => x.id === id) || {};
     const d = S.cl.detail[id];
     const p = (d && d.profile) || row;
-    const c = (d && d.client) || row;
     const tel = digits(p.tel);
     const close = '<button type="button" class="d-close" data-close aria-label="Fermer (Échap)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
     let h = '<div class="d-card d-head"><div class="d-row"><div><div class="d-id">Client ' + esc(id) + (p.cree ? ' · inscrit le ' + esc(p.cree) : '') + '</div>' +
@@ -681,69 +622,33 @@
         '<a class="btn btn-wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/' + esc(wa212(p.tel)) + '">WhatsApp</a>' +
         (p.email ? '<a class="btn btn-ghost" href="mailto:' + esc(p.email) + '">E-mail</a>' : '') +
         '<button type="button" class="btn btn-ghost" data-copy="' + esc(p.tel) + '">Copier le n°</button></div>' : '') + '</div>';
-    if (!d) h += '<div class="d-card"><span class="d-h">Fidélité</span><small class="pts-muted">Chargement de l\'historique…</small></div>';
-    else if (d.error) h += '<div class="d-card"><span class="d-h">Fidélité</span><small class="pts-muted">' + esc(d.error) + '</small><button type="button" class="btn btn-dark" data-reload-client>Réessayer</button></div>';
-    if (c && c.balance != null) {
-      const hist = d && d.client ? ptsHist(d.client.history) : '';
-      h += '<div class="d-card pts"><div class="d-row"><span class="d-h">Points fidélité</span><small>' + esc(num(c.earned)) + ' DH gagnés au total</small></div>' +
-        '<div class="pts-sum"><div><small>Solde</small><b class="' + (c.balance < 0 ? 'neg' : '') + '">' + esc(dh(c.balance)) + '</b></div>' +
-          '<div><small>Achats livrés comptés</small><b>' + esc(dh(c.spend)) + '</b></div>' +
-          '<div><small>Prochain palier</small><b>dans ' + esc(dh(c.next)) + '</b></div></div>' +
-        '<div class="cprog-wrap">' + progressHtml(c) + '</div>' +
-        (d && d.client ? '<span class="d-h">Historique des points (' + d.client.history.length + ')</span>' + (hist ? '<ul class="hist pts-hist pts-hist-l">' + hist + '</ul>' : '<small class="pts-muted">Aucun mouvement de points.</small>') : '') +
-        (d && d.client && !p.gone ? ptsForm() : '') + '</div>';
-    }
+    if (!d) h += '<div class="d-card"><span class="d-h">Commandes</span><small class="d-muted">Chargement…</small></div>';
+    else if (d.error) h += '<div class="d-card"><span class="d-h">Commandes</span><small class="d-muted">' + esc(d.error) + '</small><button type="button" class="btn btn-dark" data-reload-client>Réessayer</button></div>';
     if (d && d.orders) {
       h += '<div class="d-card"><span class="d-h">Commandes (' + d.orders.length + ')</span>' +
         (d.orders.length ? '<div class="corders">' + d.orders.map((o) => {
           const known = !!byId(o.id);
           return '<button type="button" class="corder" data-oid="' + esc(o.id) + '"' + (known ? '' : ' data-unknown') + '>' +
-            '<span class="co-l"><b>' + esc(o.id) + '</b><small>' + esc(o.recu) + ' · ' + esc(o.nb) + ' art.' + (o.points ? ' · −' + esc(dh(o.points)) + ' de points' : '') + (o.pointsEarned ? ' · ' + esc(sgn(o.pointsEarned)) + ' gagnés' : '') + '</small></span>' +
+            '<span class="co-l"><b>' + esc(o.id) + '</b><small>' + esc(o.recu) + ' · ' + esc(o.nb) + ' art.' + '</small></span>' +
             '<span class="co-r"><b>' + dh(o.total) + '</b><span class="pill" data-s="' + esc(o.statut) + '">' + esc(o.statut) + '</span></span></button>';
-        }).join('') + '</div>' : '<small class="pts-muted">Aucune commande passée avec ce compte.</small>') + '</div>';
+        }).join('') + '</div>' : '<small class="d-muted">Aucune commande passée avec ce compte.</small>') + '</div>';
       h += '<div class="d-card"><span class="d-h">Compte</span><dl class="fields">' +
         [['ID client', id], ['E-mail', p.email || '—'], ['Nom', p.nom || '—'], ['Téléphone', p.tel || '—'], ['Ville', p.ville || '—'], ['Inscrit le', p.cree || '—'],
          ['Adresse', p.adresse || '—', 1], ['Dernière connexion', p.vu || '—']]
           .map((f) => '<div' + (f[2] ? ' class="wide"' : '') + '><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') + '</dl></div>';
     }
-    const pd = el.drawer.querySelector('#ptsDelta'), pr = el.drawer.querySelector('#ptsReason');
-    const draft = keepScroll && pd && pr && (pd.value || pr.value) ? [pd.value, pr.value] : null;
     el.drawer.innerHTML = h;
-    const nd = el.drawer.querySelector('#ptsDelta'), nr = el.drawer.querySelector('#ptsReason');
-    if (draft && nd && nr) { nd.value = draft[0]; nr.value = draft[1]; }
     if (keepScroll) el.drawer.scrollTop = top;
-  }
-  async function adjustClient(id, form) {
-    const delta = Number(form.querySelector('#ptsDelta').value);
-    const reason = form.querySelector('#ptsReason').value.trim();
-    if (!Number.isInteger(delta) || !delta) { toast('Indiquez un nombre entier de points, ex. 50 ou -50.', true); form.querySelector('#ptsDelta').focus(); return; }
-    if (reason.length < 3) { toast('Indiquez un motif (3 caractères minimum).', true); form.querySelector('#ptsReason').focus(); return; }
-    const row = S.cl.list.find((x) => x.id === id) || {};
-    if (!window.confirm((delta > 0 ? 'Ajouter ' : 'Retirer ') + Math.abs(delta) + ' DH de points à ' + (row.email || id) + ' ?\nMotif : ' + reason)) return;
-    const btn = form.querySelector('button[type="submit"]');
-    btn.disabled = true; btn.textContent = 'Enregistrement…';
-    try {
-      const d = await api('points_adjust', { client: id, delta: delta, reason: reason });
-      if (d.client) { S.clients[id] = d.client; patchClient(id, d.client); }
-      toast('Points ajustés : ' + sgn(delta) + ' · solde ' + dh(d.client ? d.client.balance : 0));
-      delete S.cl.detail[id];
-      form.reset();
-      if (S.cl.open === id) { renderClientDrawer(id, true); await fetchClient(id); }
-    } catch (e) {
-      toast('Ajustement non enregistré. ' + errText(e), true);
-      if (e.code === 'bad_key' || e.code === 'expired' || e.code === 'locked') { dropKey(); showLogin(errText(e)); return; }
-      btn.disabled = false; btn.textContent = 'Ajuster le solde';
-    }
   }
   function exportClientsCsv() {
     const list = cFiltered();
     if (!list.length) { toast('Rien à exporter', true); return; }
-    const head = ['ID client', 'Nom', 'E-mail', 'Téléphone', 'Ville', 'Inscrit le', 'Solde points (DH)', 'Achats livrés comptés (DH)', 'Points gagnés (DH)', 'Reste avant le prochain palier (DH)', 'Commandes', 'Commandes actives', 'Dernière commande', 'Compte supprimé'];
-    const lines = [head].concat(list.map((c) => [c.id, c.nom, c.email, c.tel, c.ville, c.cree, c.balance, c.spend, c.earned, c.next, c.orders, c.active, c.lastOrder, c.gone ? 'oui' : '']));
+    const head = ['ID client', 'Nom', 'E-mail', 'Téléphone', 'Ville', 'Inscrit le', 'Achats livrés (DH)', 'Commandes', 'Commandes actives', 'Dernière commande', 'Compte supprimé'];
+    const lines = [head].concat(list.map((c) => [c.id, c.nom, c.email, c.tel, c.ville, c.cree, bought(c.id), c.orders, c.active, c.lastOrder, c.gone ? 'oui' : '']));
     const csv = '\ufeff' + lines.map((r) => r.map(csvCell).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'clients-points-kobg-' + dayOf(now()) + '.csv';
+    a.download = 'clients-kobg-' + dayOf(now()) + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast(list.length + ' client' + (list.length > 1 ? 's' : '') + ' exporté' + (list.length > 1 ? 's' : '') + ' (CSV)');
@@ -781,7 +686,7 @@
   let cqT;
   el.cq.addEventListener('input', () => { clearTimeout(cqT); cqT = setTimeout(() => { S.cl.q = el.cq.value.trim(); S.cl.page = 0; renderClients(); }, 120); });
   el.csort.addEventListener('change', () => { S.cl.sort = el.csort.value; S.cl.page = 0; renderClients(); });
-  el.creset.addEventListener('click', () => { S.cl.q = ''; S.cl.sort = 'bal'; S.cl.page = 0; el.cq.value = ''; el.csort.value = 'bal'; renderClients(); });
+  el.creset.addEventListener('click', () => { S.cl.q = ''; S.cl.sort = 'last'; S.cl.page = 0; el.cq.value = ''; el.csort.value = 'last'; renderClients(); });
   el.ccsv.addEventListener('click', exportClientsCsv);
   el.cpager.addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (!b) return; S.cl.page += +b.dataset.pg; renderClients(); el.ctable.scrollIntoView({ block: 'nearest' }); });
   el.crows.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-cid]'); if (tr) openClient(tr.dataset.cid); });
@@ -798,12 +703,6 @@
     const s = e.target.closest('[data-to]'); if (s && S.open) return setStatus(S.open, s.dataset.to);
     if (e.target.closest('[data-note]') && S.open) return saveNote(S.open);
     const c = e.target.closest('[data-copy]'); if (c) return copy(c.dataset.copy);
-  });
-  el.drawer.addEventListener('submit', (e) => {
-    const f = e.target.closest('form[data-pts]'); if (!f) return;
-    e.preventDefault();
-    if (S.cl.open) adjustClient(S.cl.open, f);
-    else if (S.open) adjustPoints(S.open, f);
   });
   document.addEventListener('keydown', (e) => {
     if (el.app.hidden) return;

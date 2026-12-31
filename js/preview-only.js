@@ -65,7 +65,7 @@ if (document.getElementById('loginForm')) {
   const order = (n, ago, nom, ville, articles, taille, couleur, nb, total, statut, client = '') => {
     const ts = start - ago * day;
     return { id: `KOBG-TEST-${two(n)}`, row: 100 - n, ts, day: iso(ts), recu: stamp(ts), nom, tel: '0600000000', ville, articles, taille, couleur, nb,
-      sousTotal: total, promo: '', remise: 0, livraison: 0, total, statut, note: '', hist: [{ at: stamp(ts), to: 'Nouvelle', by: 'site' }], maj: '', client, points: 0, source: 'Exemple' };
+      sousTotal: total, promo: '', remise: 0, livraison: 0, total, statut, note: '', hist: [{ at: stamp(ts), to: 'Nouvelle', by: 'site' }], maj: '', client, source: 'Exemple' };
   };
   const orders = [
     order(1, 0, 'Samir Exemple', 'Rabat', 'RS100 Professional', '14 oz', 'Noir', 1, 2229, 'Nouvelle', 'C-TEST-1'),
@@ -76,13 +76,12 @@ if (document.getElementById('loginForm')) {
     order(6, 14, 'Karim Exemple', 'Agadir', 'RB11 Evolution', 'XL', 'Argent', 1, 1690, 'Annulée'),
   ];
   const customer = { id: 'C-TEST-1', nom: 'Samir Exemple', email: 'samir@example.com', tel: '0600000000', ville: 'Rabat', adresse: '12 rue de l’Exemple', cree: stamp(start - 60 * day), creeTs: start - 60 * day, vu: stamp(start),
-    balance: 0, spend: 4190, earned: 0, progress: 1190, next: 310, step: 1500, reward: 50, orders: 2, active: 2, lastOrder: stamp(start), lastOrderTs: start, history: [] };
+    orders: 2, active: 2, lastOrder: stamp(start), lastOrderTs: start };
   const replies = {
     auth: () => ({}),
     list: () => ({ now: Date.now(), today: iso(Date.now()), orders: orders.map((o) => ({ ...o })), clients: { [customer.id]: customer } }),
     clients: () => ({ clients: [{ ...customer }] }),
     client: () => ({ profile: customer, client: customer, orders: orders.filter((o) => o.client) }),
-    points_adjust: () => ({ client: customer }),
     update: ({ id, status, note: text }) => {
       const o = orders.find((x) => x.id === id);
       const at = stamp(Date.now());
