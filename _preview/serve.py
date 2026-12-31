@@ -50,7 +50,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     body = body.replace(b'<head>', b'<head><script src="/__preview.js"></script>', 1)
                     kind = 'text/html; charset=utf-8'
                 return self.reply(body, kind)
-        self.reply(FILES.get('404.html', b'404'), 'text/html; charset=utf-8', 404)
+        body = (ROOT / '404.html').read_bytes().replace(b'<base href="/KO2/">', b'<base href="/">')
+        self.reply(body, 'text/html; charset=utf-8', 404)
 
     def reply(self, body, kind, status=200):
         self.send_response(status)

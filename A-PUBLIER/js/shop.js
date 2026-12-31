@@ -306,6 +306,50 @@
   search.addEventListener('close', () => { input.value = ''; suggest(); }); // closing also clears the search
   search.querySelector('form').addEventListener('submit', (e) => { if (!input.value.trim()) e.preventDefault(); });
 
+  // The "recherche" page: every product card is in the page; keep the ones that match, best match first
+  const cards = $('searchCards');
+  if (cards && products.length) {
+    const field = $('searchField');
+    const cardBySlug = new Map([...cards.children].map((li) => [li.querySelector('a').getAttribute('href'), li]));
+    const everything = [...cardBySlug.keys()];
+    let reported = '';
+    let typing;
+    const show = () => {
+      const q = field.value.trim();
+      const found = (q ? find(q).map((p) => p.url) : everything).filter((slug) => cardBySlug.has(slug));
+      cardBySlug.forEach((li) => { li.hidden = true; });
+      found.forEach((slug) => {
+        const li = cardBySlug.get(slug);
+        li.hidden = false;
+        cards.append(li);
+      });
+      const n = found.length;
+      $('searchTitle').textContent = q ? `« ${q} »` : 'Tous les produits';
+      $('searchCount').textContent = !q ? `${n} produits` : n ? `${n} résultat${n > 1 ? 's' : ''}` : 'Aucun produit trouvé';
+      $('searchFound').hidden = !n;
+      $('searchNone').hidden = n > 0;
+      document.title = `${q ? `${q} — ` : ''}Recherche — Knockout Boxing Gear`;
+      history.replaceState(history.state, '', q ? `recherche?q=${encodeURIComponent(q)}` : 'recherche');
+      if (q && q !== reported) track('Search', { search_string: q.slice(0, 200), content_type: 'product' });
+      reported = q;
+    };
+    field.value = new URLSearchParams(location.search).get('q') || '';
+    if (field.value) show();
+    field.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(show, 250); });
+    field.form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearTimeout(typing);
+      show();
+      field.blur(); // puts the phone keyboard away
+    });
+  }
+
+  // Page not found: its <base> would send the "Aller au contenu" link to the home page
+  if (document.querySelector('base')) document.querySelector('.skip').addEventListener('click', (e) => {
+    e.preventDefault();
+    $('main').focus();
+  });
+
   // ---------- Account: a dot and the first name when signed in ----------
   const account = $('account');
   const paintAccount = () => {

@@ -792,6 +792,91 @@ def about_page():
 
 (ROOT / 'a-propos.html').write_text(about_page(), encoding='utf-8', newline='\n')
 
+
+def out_card(q):
+    """A sold-out product on the search page: the shop's own photo, no price and no add button."""
+    white = ' class="on-white"' if WHITE.match(q['url']) else ''
+    return f'''<li class="is-out">
+          <a class="rel__card" href="{q['url']}">
+            <h3>{H.escape(q['short'])}</h3>
+            <span class="rel__meta">{H.escape(q['colour'])}</span>
+            <span class="rel__price">Épuisé</span>
+            <img{white} src="{q['img']}" loading="lazy" decoding="async" alt="{H.escape(q['name'] + ' ' + q['colour'])}">
+          </a>
+        </li>'''
+
+
+def search_form(field):
+    return f'''<form class="find" role="search" aria-label="Rechercher un produit" action="recherche">
+        <input type="search" name="q" id="{field}" placeholder="RS100, protecteur, noir…" aria-label="Rechercher un produit" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button type="submit">Rechercher</button>
+      </form>'''
+
+
+def search_page():
+    """Every product is in the page; js/shop.js keeps and sorts the ones that match (searchCards...)."""
+    src = old('recherche.html')
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    sold_out = [p for p in products if p not in sellable and not HIDDEN.match(p['url']) and p['url'] != DUPLICATE]
+    items = '\n        '.join([card(p, True) for p in sellable] + [out_card(p) for p in sold_out])
+    main = f'''<main class="pdp list results" id="main" tabindex="-1">
+    <div class="list__crumbs"><nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="./">Accueil</a></li><li><span aria-current="page">Recherche</span></li></ol></nav></div>
+    <div class="results__top">
+      <h1 id="searchTitle">Tous les produits</h1>
+      {search_form('searchField')}
+      <p class="results__count" id="searchCount" role="status">{len(sellable) + len(sold_out)} produits</p>
+    </div>
+    <section class="rel list__group" id="searchFound" aria-label="Résultats de recherche">
+      <ul class="rel__grid" id="searchCards">
+        {items}
+      </ul>
+    </section>
+    <section class="results__none" id="searchNone" hidden>
+      <p>Vérifiez l’orthographe, essayez un mot plus court, ou parcourez nos collections.</p>
+      <div><a class="btn btn--orange" href="gants">Gants</a><a class="btn btn--orange" href="protecteur-corporel">Protecteurs</a></div>
+      <p>Besoin d’un conseil&nbsp;? <a href="https://wa.me/212691940422" target="_blank" rel="noopener">Écrivez-nous sur WhatsApp</a></p>
+    </section>
+  </main>'''
+    return swap(lists['gants'],
+                (r'<title>.*?(?=\s*<link rel="icon")', seo),
+                (r'<link rel="stylesheet" href="css/list\.css">',
+                 '<link rel="stylesheet" href="css/list.css">\n  <link rel="stylesheet" href="css/search.css">'),
+                (r'href="#produits">Aller aux produits', 'href="#main">Aller au contenu'),
+                (r'<a class="is-active" aria-current="page" href="gants"', '<a href="gants"'),
+                (r'<main.*?</main>', main),
+                (r'\s*<script src="js/list\.js"></script>', ''))
+
+
+def missing_page():
+    """404: shown at any address (/x/y/z too), so its links start from <base>. build.py turns /KO2/ into / for the shop."""
+    src = old('404.html')
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    main = f'''<main class="pdp list lost" id="main" tabindex="-1">
+    <section class="list__hero" aria-labelledby="lostTitle">
+      <h1 id="lostTitle">Page introuvable</h1>
+      <p>Coup dans le vide&nbsp;: cette page n’existe pas ou a été déplacée. Cherchez un produit, ou reprenez depuis une collection.</p>
+      {search_form('lostField')}
+      <div class="lost__links"><a class="btn btn--white" href="gants">Gants</a><a class="btn btn--white" href="protecteur-corporel">Protecteurs</a><a class="btn btn--glass" href="./">Accueil</a></div>
+      <img src="assets/hero/rs100-blanc.webp" alt="" decoding="async">
+    </section>
+    <p class="lost__help">Vous cherchez une commande&nbsp;? Retrouvez-la dans <a href="compte">votre compte</a> ou <a href="contact">écrivez-nous</a>.</p>
+  </main>'''
+    return swap(lists['gants'],
+                (r'(?=<meta name="viewport")', '<base href="/KO2/">\n  '),
+                (r'<title>.*?(?=\s*<link rel="icon")', seo),
+                (r'<link rel="stylesheet" href="css/list\.css">',
+                 '<link rel="stylesheet" href="css/list.css">\n  <link rel="stylesheet" href="css/search.css">'),
+                (r'href="#produits">Aller aux produits', 'href="#main">Aller au contenu'),
+                (r'<a class="is-active" aria-current="page" href="gants"', '<a href="gants"'),
+                (r'<main.*?</main>', main),
+                (r'\s*<script src="js/list\.js"></script>', ''))
+
+
+(ROOT / 'recherche.html').write_text(search_page(), encoding='utf-8', newline='\n')
+(ROOT / '404.html').write_text(missing_page(), encoding='utf-8', newline='\n')
+
 for name in LEGAL:
     (ROOT / f'{name}.html').write_text(legal_page(name), encoding='utf-8', newline='\n')
 

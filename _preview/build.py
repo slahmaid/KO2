@@ -30,6 +30,7 @@ pages = {p.name: p.read_text(encoding='utf-8') for p in ROOT.glob('*.html')}
 ours = [n for n in files if n.startswith(('css/', 'js/'))]
 for page, html in pages.items():
     html = re.sub(rf'[ \t]*<script src="{PREVIEW_ONLY}"[^>]*></script>\r?\n?', '', html)
+    html = html.replace('<base href="/KO2/">', '<base href="/">')  # page not found: the shop is at the root
     assert 'preview-only' not in html and 'KOBG_ORDER_ENDPOINT' not in html, page
     for name in ours:
         version = hashlib.sha256(files[name]).hexdigest()[:10]

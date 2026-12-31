@@ -1,4 +1,4 @@
-# Publier les nouvelles pages (accueil, listes, produits, commande, merci, compte, contact, qui sommes-nous, pages légales)
+# Publier les nouvelles pages (accueil, listes, produits, commande, merci, compte, contact, qui sommes-nous, recherche, page introuvable, pages légales)
 
 Le site est hébergé par GitHub Pages, dépôt `slahmaid/KOBG`. Rien n'est en ligne tant que ces étapes ne sont pas faites.
 
@@ -8,7 +8,7 @@ Le site est hébergé par GitHub Pages, dépôt `slahmaid/KOBG`. Rien n'est en l
 4. Écrire un message, par exemple « Nouvelles pages », puis **Commit changes**.
 5. Attendre 2 à 10 minutes, puis ouvrir https://knockoutboxinggear.com/ et recharger avec Ctrl+F5.
 
-L'accueil, `gants.html`, `protecteur-corporel.html`, `commande.html`, `merci.html`, `compte.html`, `contact.html`, `a-propos.html`, `cgv.html`, `confidentialite.html`, `mentions-legales.html` et les 46 pages produit sont remplacés. Tous les autres fichiers sont nouveaux.
+L'accueil, `gants.html`, `protecteur-corporel.html`, `commande.html`, `merci.html`, `compte.html`, `contact.html`, `a-propos.html`, `recherche.html`, `404.html`, `cgv.html`, `confidentialite.html`, `mentions-legales.html` et les 46 pages produit sont remplacés. Tous les autres fichiers sont nouveaux.
 
 ## À vérifier une fois en ligne
 
