@@ -127,7 +127,6 @@ def page(p):
     label = 'Épuisé' if 'data-oos' in attrs or ' disabled' in attrs else 'Ajouter au panier'
     form = form.replace(add, f'<button type="button" class="pdp__add"{attrs} data-add="{p["url"]}">{label}</button>')
     order = one(r'<form class="cod.*?</form>', main)
-    points = one(r'<li class="pp-perk--pts">.*?<span>(.*?)</span></li>', main, 1)
     buy_attrs = one(r'<section class="pp-buy"([^>]*)>', main, 1)
     info = one(r'(<div class="pp-info".*?)(?=<article class="pp-card pp-sizes"|<section class="faq)', main, 1)
     model = p['short'].split()[0] if p['coll'] != 'Protecteur corporel' else 'Shield'
@@ -189,7 +188,6 @@ def page(p):
           <li><strong>100&nbsp;% original</strong>, distributeur officiel Rival</li>
         </ul>
         {order}
-        <p class="pdp__points">{points}</p>
       </section>
     </div>
 
@@ -376,6 +374,8 @@ def checkout_page():
     summary = one(r'<aside class="co-sum".*?</aside>', main)
     summary = re.sub(r'<p class="promo-tag">.*?(<span id="coCount">.*?</span>)</p>\s*(<h2.*?</h2>)', r'\2<p>\1</p>', summary, flags=re.S)
     assert '<p><span id="coCount">' in summary
+    summary, n = re.subn(r'<p class="cart-note">.*?</p>', '<p class="cart-note">Livraison gratuite partout au Maroc. Vous payez à la réception.</p>', summary, flags=re.S)
+    assert n == 1
     form = one(r'<form class="cod.*?</form>', main)
     guard = one(r'<script>.*?</script>', main)                    # shows the empty cart at once
     digest = base64.b64encode(hashlib.sha256(one(r'<script>(.*?)</script>', guard, 1).encode()).digest()).decode()

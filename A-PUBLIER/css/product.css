@@ -108,6 +108,8 @@ html.lenis { height: auto; }
 .pp-buy-now-sub { margin-top: -12px; color: var(--muted); font-size: 15px; line-height: 22px; text-align: center; }
 /* prize draw notes that script.js still adds until 31 Dec 2026, 23:59: never shown on the new site */
 .gw-chance, .gw-bar { display: none !important; }
+/* loyalty points: not offered on the new site, but script.js still adds the box and the guest line about them */
+.pts-box, .acct-note--guest, .sheet-sec:last-of-type { display: none !important; } /* the last part of the return policy sheet (refund.js) is about points */
 
 .pdp__trust { display: grid; grid-template-columns: 1fr 1fr; margin-top: 24px; border-top: 1px solid var(--line); font-size: 15px; line-height: 22px; color: var(--muted); }
 .pdp__trust li { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); }
@@ -148,7 +150,7 @@ html.lenis { height: auto; }
 .cod-field { min-width: 0; }
 .cod-field--full { grid-column: 1 / -1; }
 .cod-field label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; line-height: 22px; }
-.pdp .cod-field input, .pdp .cod-field textarea, .pdp .pp-notify-field input, .pdp .pp-notify-field select, .pdp .pts-input {
+.pdp .cod-field input, .pdp .cod-field textarea, .pdp .pp-notify-field input, .pdp .pp-notify-field select {
   width: 100%; height: 54px; padding: 0 14px;
   border: 1px solid #cfc8be; border-radius: 0; background: #fff;
   font: 400 17px "Archivo", Arial, sans-serif;
@@ -168,8 +170,7 @@ html.lenis { height: auto; }
 .is-loading svg { display: none; }
 @keyframes spin { to { transform: rotate(1turn); } }
 .acct-note { font-size: 15px; line-height: 23px; }
-.acct-note--guest { color: var(--muted); font-size: 14px; line-height: 21px; }
-.acct-note a, .cod-legal a, .cod-refund a, .pdp__points a { text-decoration: underline; text-underline-offset: 3px; }
+.acct-note a, .cod-legal a, .cod-refund a { text-decoration: underline; text-underline-offset: 3px; }
 .acct-note-adr { display: block; color: var(--muted); }
 .cod-sum { padding-top: 16px; border-top: 1px solid #d9d2c9; }
 .cod-line, .cod-total { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 16px; line-height: 28px; }
@@ -177,19 +178,10 @@ html.lenis { height: auto; }
 .cod-pick { text-decoration: underline; }
 .cod-total { margin-top: 8px; padding-top: 12px; border-top: 1px solid #d9d2c9; font-weight: 600; }
 .cod-total strong { font-size: 30px; line-height: 1.2; white-space: nowrap; }
-.cod-ship-note, .cod-legal, .cod-refund, .pdp__points { color: var(--muted); font-size: 14px; line-height: 21px; }
+.cod-ship-note, .cod-legal, .cod-refund { color: var(--muted); font-size: 14px; line-height: 21px; }
 .cod-refund-link { display: inline-flex; align-items: center; gap: 8px; }
 .cod-refund svg { width: 18px; }
-.pdp__points { margin-top: 20px; }
-.pts-box { display: grid; gap: 10px; padding: 16px; background: #fff; font-size: 15px; line-height: 23px; }
-.pts-head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.pts-head svg { width: 20px; }
-.pts-bal { margin-left: auto; }
-.pts-use { display: flex; align-items: center; gap: 10px; }
-.pts-use input, .rv-consent input { width: 20px; height: 20px; flex: none; accent-color: var(--orange); }
-.pts-amount-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
-.pts-all { flex: none; text-decoration: underline; }
-.pts-hint, .pts-earn { color: var(--muted); font-size: 14px; }
+.rv-consent input { width: 20px; height: 20px; flex: none; accent-color: var(--orange); }
 
 /* ---------- Description, technical sheet ---------- */
 .pp-info { display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: 48px clamp(32px, 4.4vw, 72px); align-items: start; max-width: 1400px; margin: 0 auto; padding-top: var(--space); }

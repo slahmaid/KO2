@@ -13,16 +13,13 @@
 .co-page .cod-h { margin-top: 12px; font-size: clamp(44px, 5.2vw, 80px); line-height: 1.04; letter-spacing: 0; }
 .co-page .cod-h-sub { display: inline; color: inherit; font-size: inherit; line-height: inherit; }
 .co-page .cod-intro { max-width: 52ch; margin-top: 16px; font-size: 18px; line-height: 29px; }
-/* fields, points, amount due, button: the total is read just before confirming */
+/* fields, amount due, button: the total is read just before confirming */
 .co-page .cod-box { display: contents; }
 .co-page .cod-fields { order: 2; gap: 20px 16px; margin-top: 12px; }
-.co-page .pts-box { order: 3; background: var(--panel); }
 .co-page .cod-due { order: 4; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 8px; padding-top: 20px; border-top: 2px solid var(--ink); font-size: 18px; font-weight: 600; line-height: 26px; }
 .cod-due strong { font: 400 36px/1.2 "Anton", Impact, sans-serif; white-space: nowrap; }
 .co-page .cod-alert { order: 5; }
 .co-page .cod-submit { order: 6; height: 68px; font-size: 21px; }
-.co-page .cod > .acct-note--guest { order: 7; }
-.co-page .cod-box .acct-note--guest { order: 7; }
 .co-page :is(.cod-legal, .cod-refund) { order: 8; }
 
 /* ---------- Summary ---------- */
