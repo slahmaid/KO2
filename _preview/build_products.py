@@ -451,7 +451,61 @@ def checkout_page():
 '''
 
 
+THANKS = '''<main class="pdp" id="main" tabindex="-1" data-merci>
+    <p class="merci-test" id="merciTest" role="status" hidden><strong>Mode test.</strong> Aucune commande n’a été envoyée.</p>
+    <div class="merci-grid">
+      <div class="merci-main">
+        <span id="merciTag" hidden></span>
+        <h1 id="merciTitle" tabindex="-1">Merci pour votre commande</h1>
+        <p class="merci-lead" id="merciLead">Nous vous appelons pour confirmer votre commande avant l’expédition. Vous payez le livreur à la réception.</p>
+        <p class="merci-num" id="merciNumWrap" hidden>Numéro de commande <strong id="merciId"></strong></p>
+        <section class="merci-next" aria-labelledby="merciNextH">
+          <h2 id="merciNextH">Les prochaines étapes</h2>
+          <ol class="merci-steps">
+            <li><strong>Nous vous appelons</strong> Pour confirmer votre commande et votre adresse, du lundi au vendredi, de 9&nbsp;h à 19&nbsp;h.</li>
+            <li><strong>Nous expédions votre colis</strong> Sous 24 à 48&nbsp;h après confirmation. Livraison sous 24 à 72&nbsp;h selon votre ville.</li>
+            <li><strong>Vous payez à la livraison</strong> En espèces, directement au livreur. Merci de préparer le montant exact.</li>
+          </ol>
+        </section>
+      </div>
+      <section class="merci-recap" id="merciRecap" aria-labelledby="merciRecapH" hidden>
+        <h2 id="merciRecapH">Votre commande</h2>
+        <ul class="merci-items" id="merciItems"></ul>
+        <div class="merci-totals" id="merciTotals"></div>
+        <dl class="merci-cust" id="merciCust"></dl>
+      </section>
+      <div class="merci-links">
+        <a class="btn btn--orange" href="./">Retour à la boutique</a>
+        <a id="merciChat" href="https://wa.me/212691940422" target="_blank" rel="noopener">Une question&nbsp;? Écrivez-nous sur WhatsApp</a>
+      </div>
+    </div>
+  </main>'''
+
+
+def thanks_page():
+    """The page shown after an order: the checkout page's frame around THANKS. script.min.js fills it (ids, data-merci)
+    and sends the order again if needed. The current page's prize draw block is left out."""
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', old('merci.html'))
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    assert 'noindex' in seo
+    text = checkout_page()
+    for pattern, new in (
+        (r'<title>.*?(?=\s*<link rel="icon")', seo),
+        (r"script-src 'self' 'sha256-[^']+'", "script-src 'self'"),       # no empty-cart script here
+        (r'(?<=<link rel="stylesheet" href="css/checkout.css">)', '\n  <link rel="stylesheet" href="css/merci.css">'),
+        (r'\s*<noscript><img alt="Meta Pixel".*?</noscript>', ''),        # this page only reports the purchase
+        (r'(?<=meta-pixel\.js\?v=9a37a29a55")', ' data-pageview="off"'),
+        (r'<a href="gants">Continuer mes achats</a>', '<a href="./">Retour à la boutique</a>'),
+        (r'<main.*?</main>', THANKS),
+        (r'<script src="assets/refund\.js[^>]*></script>', '<script src="js/merci.js"></script>'),
+    ):
+        text, n = re.subn(pattern, lambda m: new, text, flags=re.S)
+        assert n == 1, pattern
+    return text
+
+
 (ROOT / 'commande.html').write_text(checkout_page(), encoding='utf-8', newline='\n')
+(ROOT / 'merci.html').write_text(thanks_page(), encoding='utf-8', newline='\n')
 
 used = {'script.min.js','assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
 for p in products:
