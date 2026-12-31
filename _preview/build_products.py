@@ -645,8 +645,14 @@ def legal_page(name):
     if name == 'confidentialite':
         text = reword(text, PRIVACY_TEXT)
     if name == 'cgv':                                         # pads and cups are sold out and off the site
-        text = reword(text, [('gants de sparring, protecteurs corporels, pattes d’ours et coquilles.', 'gants de sparring et protecteurs corporels.')])
+        text = reword(text, [('gants de sparring, protecteurs corporels, pattes d’ours et coquilles.', 'gants de sparring et protecteurs corporels.'),
+                             ('Dernière mise à jour&nbsp;: 2 novembre 2026', 'Dernière mise à jour&nbsp;: 31 décembre 2026')])
+        # the owner ended the loyalty points on the site (31/12/2026); the server still stores them, so the privacy page keeps them
+        text = swap(text, (r'<section id="fidelite">.*?</section>\s*', ''))
     toc = one(r'<nav class="legal-toc" aria-label="Sommaire">(<ol>.*?</ol>)</nav>', src, 1)
+    if name == 'cgv':
+        toc = swap(toc, (r'<li><a href="#fidelite">.*?</li>', ''))
+        assert not re.search(r'fidélité|\bpoints?\b', text + toc)
     assert 'tirage' not in (text + toc).lower() and '<div' not in text
     assert {t for t in re.findall(r'href="#([^"]+)"', toc)} <= set(re.findall(r'id="([^"]+)"', text))
     lead = one(r'<p class="legal-sub">(.*?)</p>', src, 1).replace('Conditions générales de vente&nbsp;: c', 'C')
