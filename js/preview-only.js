@@ -67,6 +67,10 @@ if (document.getElementById('loginForm')) {
     return { id: `KOBG-TEST-${two(n)}`, row: 100 - n, ts, day: iso(ts), recu: stamp(ts), nom, tel: '0600000000', ville, articles, taille, couleur, nb,
       sousTotal: total, promo: '', remise: 0, livraison: 0, total, statut, note: '', hist: [{ at: stamp(ts), to: 'Nouvelle', by: 'site' }], maj: '', client, source: 'Exemple' };
   };
+  // invented Ozon Express parcels: nothing is sent to the delivery company
+  const parcel = (o, statut, com, ville, adresse, ago) => { o.liv = { code: o.id, etat: 'Envoyé', statut, le: ago ? stamp(start - ago * day) : '', com, ville, villeId: 1, adresse, montant: o.total, frais: 35, bon: ago ? 'BL-TEST' : '', bonOk: !!ago, cree: stamp(start - ago * day), vu: ago ? stamp(start) : '', fini: false }; };
+  const cities = ['Agadir:35', 'Casablanca – Ain Diab:20', 'Casablanca – Anfa:20', 'Casablanca – Hay Hassani:20', 'Casablanca – Maarif:20', 'Casablanca – Sidi Maarouf:20', 'Fes:35', 'KENITRA VILLE:35', 'Marrakech:35', 'Meknes:35', 'Rabat:35', 'SALE:35', 'Tanger:35']
+    .map((c, i) => [i + 1, c.split(':')[0], Number(c.split(':')[1])]);
   const orders = [
     order(1, 0, 'Samir Exemple', 'Rabat', 'RS100 Professional', '14 oz', 'Noir', 1, 2229, 'Nouvelle', 'C-TEST-1'),
     order(2, 0, 'Lina Exemple', 'Casablanca', 'RB11 Evolution', 'L', 'Or', 1, 1690, 'Nouvelle'),
@@ -75,11 +79,26 @@ if (document.getElementById('loginForm')) {
     order(5, 9, 'Samir Exemple', 'Rabat', 'Body Shield Rival', '', 'Noir', 1, 4190, 'Livrée', 'C-TEST-1'),
     order(6, 14, 'Karim Exemple', 'Agadir', 'RB11 Evolution', 'XL', 'Argent', 1, 1690, 'Annulée'),
   ];
+  parcel(orders[3], 'Pas de réponse + SMS', 'Client injoignable au premier appel', 'Tanger', '8 rue de l’Exemple', 1);
+  Object.assign(parcel(orders[4], 'Livré', '', 'Rabat', '12 rue de l’Exemple', 7) || orders[4].liv, { fini: true });
   const customer = { id: 'C-TEST-1', nom: 'Samir Exemple', email: 'samir@example.com', tel: '0600000000', ville: 'Rabat', adresse: '12 rue de l’Exemple', cree: stamp(start - 60 * day), creeTs: start - 60 * day, vu: stamp(start),
     orders: 2, active: 2, lastOrder: stamp(start), lastOrderTs: start };
   const replies = {
     auth: () => ({}),
-    list: () => ({ now: Date.now(), today: iso(Date.now()), orders: orders.map((o) => ({ ...o })), clients: { [customer.id]: customer } }),
+    list: () => ({ now: Date.now(), today: iso(Date.now()), orders: orders.map((o) => ({ ...o })), clients: { [customer.id]: customer }, ozon: true }),
+    oz_cities: () => ({ cities }),
+    oz_send: ({ id, city, address }) => {
+      const o = orders.find((x) => x.id === id);
+      parcel(o, 'Nouveau Colis', '', cities.find((c) => c[0] === city)[1], address, 0);
+      return { liv: { ...o.liv } };
+    },
+    oz_track: ({ id }) => {
+      const o = orders.find((x) => x.id === id), at = stamp(Date.now());
+      Object.assign(o.liv, { statut: 'Mise en distribution', com: '', le: at, vu: at });
+      if (o.statut === 'Confirmée') { o.hist = [...o.hist, { at, from: o.statut, to: 'Expédiée', by: 'Ozon Express' }]; o.statut = 'Expédiée'; }
+      return { checked: 1, moved: 1 };
+    },
+    oz_bon: () => { const list = orders.filter((o) => o.liv && !o.liv.bonOk); list.forEach((o) => Object.assign(o.liv, { bon: 'BL-TEST', bonOk: true })); return { bon: 'BL-TEST', count: list.length }; },
     clients: () => ({ clients: [{ ...customer }] }),
     client: () => ({ profile: customer, client: customer, orders: orders.filter((o) => o.client) }),
     update: ({ id, status, note: text }) => {

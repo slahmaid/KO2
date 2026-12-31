@@ -217,6 +217,27 @@ button.kpi:hover { background: var(--panel-2); }
 .co-l small { display: block; color: var(--muted); font-size: 15px; line-height: 23px; }
 .co-r { display: flex; align-items: center; gap: 16px; }
 
+/* delivery: the pickup bar above the list, and the parcel in an order's panel */
+.bon { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 40px; padding: 24px 28px; background: var(--tint); }
+.bon + .chips { margin-top: 32px; }
+.bon p { flex: 1 1 320px; max-width: 62ch; } .bon b { display: block; font: 400 24px/1.25 var(--title); text-transform: uppercase; }
+.bon div, .oz-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.bon a.btn { background: #fff; } .bon a.btn:hover { background: var(--orange); }
+.c-oz { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; line-height: 20px; }
+.c-oz.warn, .oz-now.warn b { color: #8c1d18; font-weight: 600; }
+.oz-now { padding: 16px 18px; background: var(--panel); } .oz-now.warn { background: #fbe4e1; }
+.oz-now b { display: block; font-size: 18px; } .oz-now small { color: var(--muted); font-size: 15px; } .oz-now p { margin-top: 6px; overflow-wrap: anywhere; }
+.oz .fields { margin-top: 12px; } .oz .fields div:first-child { border-top: 0; }
+.oz-act { margin-top: 14px; }
+.oz-sub { margin-top: 28px; font-size: 18px; font-weight: 600; }
+.oz-form { display: grid; gap: 16px; margin-top: 14px; }
+.oz-form .tots { padding: 0; } .oz-form .grand { margin-top: 0; }
+.oz-err { padding: 14px 16px; color: #8c1d18; background: #fbe4e1; font-size: 15px; font-weight: 600; line-height: 23px; } .oz-act + .oz-err { margin-top: 14px; }
+.oz-cities { max-height: 264px; margin-top: 8px; overflow-y: auto; border: 1px solid #cfc8be; }
+.oz-cities button { display: flex; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 10px 14px; border-top: 1px solid var(--line); text-align: left; }
+.oz-cities button:first-child { border-top: 0; } .oz-cities button:is(:hover, :focus-visible) { background: var(--tint); outline-offset: -3px; }
+.oz-cities span:last-child { flex: none; color: var(--muted); }
+
 .toasts { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 60; display: grid; gap: 8px; width: min(460px, calc(100vw - 32px)); transform: translateX(-50%); pointer-events: none; }
 .toast { padding: 16px 24px; color: #fff; background: var(--ink); font-weight: 600; animation: toast-in .25s; transition: opacity .25s; }
 .toast.err { background: #8c1d18; }
@@ -243,6 +264,7 @@ button.kpi:hover { background: var(--panel-2); }
   .otable td.c-art { grid-area: art; } .otable td.c-act { grid-area: act; }
   .otable td.c-act:has(.qa:empty) { display: none; }
   .otable:not(.ctable) td.c-date { display: none; }
+  .c-oz { text-align: right; }
   .c-date-m { display: block; color: var(--muted); font: 400 15px/23px "Archivo", Arial, sans-serif; letter-spacing: 0; }
   .qa { margin-top: 8px; } .qbtn { flex: 1; height: 48px; font-size: 16px; }
   .ctable tbody tr { grid-template-areas: "who spend" "tel city" "since ord" "last last"; }
@@ -287,6 +309,7 @@ button.kpi:hover { background: var(--panel-2); }
   .filters .btn { padding: 0 12px; }
   .table-wrap { margin-top: 28px; }
 
+  .bon { padding: 20px; } .bon div, .bon .btn { flex: 1 1 100%; } .oz-act .btn { flex: 1 1 auto; }
   .drawer { padding: 20px var(--pad) calc(40px + env(safe-area-inset-bottom, 0px)); }
   .d-name { font-size: 34px; }
   .d-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }

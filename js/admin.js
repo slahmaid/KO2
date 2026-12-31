@@ -30,7 +30,7 @@
   const el = {
     login: $('#login'), loginForm: $('#loginForm'), loginKey: $('#loginKey'), loginRemember: $('#loginRemember'), loginErr: $('#loginErr'), loginBtn: $('#loginBtn'),
     app: $('#app'), sync: $('#sync'), syncTxt: $('#syncTxt'), refresh: $('#refreshBtn'), logout: $('#logoutBtn'), newBadge: $('#newBadge'),
-    period: $('#period'), kpis: $('#kpis'), chips: $('#chips'), q: $('#q'), from: $('#from'), to: $('#to'), sort: $('#sort'),
+    period: $('#period'), kpis: $('#kpis'), chips: $('#chips'), bon: $('#bonBar'), q: $('#q'), from: $('#from'), to: $('#to'), sort: $('#sort'),
     reset: $('#resetBtn'), csv: $('#csvBtn'), rows: $('#rows'), empty: $('#empty'), pager: $('#pager'), table: $('#otable'),
     drawer: $('#drawer'), scrim: $('#scrim'), toasts: $('#toasts'),
     views: $('#views'), clientsN: $('#clientsN'), kpiBoard: $('#kpiBoard'), ordersBoard: $('#ordersBoard'), clientsBoard: $('#clientsBoard'),
@@ -41,6 +41,7 @@
     key: '', orders: [], loaded: false, today: '', serverSkew: 0, lastSync: 0, busy: false, failing: false,
     period: localStorage.getItem(LS_PERIOD) || 'today', status: 'all', q: '', from: '', to: '', sort: 'new', page: 0,
     open: null, pending: {}, seen: readSeen(), freshIds: new Set(), clients: {},
+    oz: { on: false, cities: null, form: null, busy: '' },    // Ozon Express: on = the script has the delivery account's key
     view: location.hash === '#clients' ? 'clients' : 'orders', back: null,
     // « Clients » view: every customer account (action 'clients'), one account's file (action 'client')
     cl: { list: [], loaded: false, busy: false, stale: false, q: '', sort: 'last', page: 0, open: null, detail: {}, error: '' }
@@ -119,6 +120,19 @@
       case 'busy': return 'Le script est occupé, réessayez dans quelques secondes.';
       case 'bad_status': return 'Statut refusé par le script.';
       case 'no_endpoint': return 'Adresse du script manquante dans js/admin.js (ADMIN_ENDPOINT).';
+      case 'oz_setup': return 'Ozon Express n\'est pas configuré : ajoutez OZON_ID et OZON_KEY dans les Propriétés du script.';
+      case 'oz_key': return 'Ozon Express refuse la clé API. Vérifiez OZON_ID et OZON_KEY dans les Propriétés du script.';
+      case 'oz_network': return 'Ozon Express ne répond pas. Réessayez dans quelques minutes.';
+      case 'oz_refused': return 'Ozon Express a refusé : ' + (e.data.detail || 'raison non précisée');
+      case 'oz_unsure': return 'Ozon Express n\'a pas confirmé la création du colis.';
+      case 'oz_sending': return 'Un envoi est déjà en cours. Attendez une minute, puis réessayez.';
+      case 'oz_already': return 'Cette commande a déjà un colis.';
+      case 'oz_status': return 'La commande doit être « Confirmée » avant l\'envoi.';
+      case 'oz_phone': return 'Le téléphone de la commande n\'est pas un numéro mobile marocain.';
+      case 'oz_total': return 'Le total de la commande est vide.';
+      case 'oz_city': return 'Choisissez la ville dans la liste Ozon Express.';
+      case 'oz_address': return 'Entrez l\'adresse de livraison.';
+      case 'oz_none': return 'Aucun nouveau colis à mettre sur un bon.';
       case 'server': return 'Erreur du script Google : ' + (e.data.detail || '');
       default: return 'Erreur : ' + (c || 'inconnue');
     }
@@ -200,6 +214,7 @@
         return tidy(p ? Object.assign(o, { statut: p.to }) : o);
       });
       S.orders = list;
+      S.oz.on = d.ozon === true;
       S.clients = d.clients && typeof d.clients === 'object' ? d.clients : {};
       if (!S.seen) { S.seen = { ts: list.reduce((m, o) => Math.max(m, o.ts || 0), 0), ids: [] }; saveSeen(); }
       const fresh = list.filter((o) => isNew(o) && (!wasLoaded || !prevIds.has(o.id)));
@@ -244,7 +259,7 @@
     if (S.to && (!o.day || o.day > S.to)) return false;
     if (S.q) {
       const q = norm(S.q), qd = digits(S.q);
-      const hay = norm([o.id, o.nom, o.ville, o.articles, o.couleur, o.taille, o.promo, o.note].join(' '));
+      const hay = norm([o.id, o.nom, o.ville, o.articles, o.couleur, o.taille, o.promo, o.note, o.liv && o.liv.code].join(' '));
       const words = q.split(/\s+/).filter(Boolean);
       const textOk = words.every((w) => hay.indexOf(w) >= 0);
       const telOk = qd.length >= 3 && /^[\d\s+().-]+$/.test(S.q) && (digits(o.tel).indexOf(qd) >= 0 || wa212(o.tel).indexOf(qd) >= 0);
@@ -302,6 +317,7 @@
     const chip = (v, label, n) => '<button type="button" role="tab" class="chip' + (S.status === v ? ' on' : '') + '" data-st="' + esc(v) + '" aria-selected="' + (S.status === v) + '"' +
       '>' + esc(label) + ' <b>' + n + '</b></button>';
     el.chips.innerHTML = chip('all', 'Toutes', f.base.length) + (newN ? chip('new', 'Non vues', f.base.filter(isNew).length) : '') + STATUSES.map((s) => chip(s, s, cnt[s])).join('');
+    renderBon();
     // badge + title
     el.newBadge.hidden = !newN;
     el.newBadge.textContent = newN + ' nouvelle' + (newN > 1 ? 's' : '');
@@ -320,7 +336,8 @@
   }
   function rowHtml(o) {
     const n = split(o.articles).length;
-    const acts = (NEXT[o.statut] || []).map((a) => '<button type="button" class="qbtn' + (a[2] ? ' x' : '') + '" data-to="' + esc(a[1]) + '"' + (S.pending[o.id] ? ' disabled' : '') + '>' + esc(a[0]) + '</button>').join('');
+    const next = (NEXT[o.statut] || []).filter((a) => !(a[1] === 'Expédiée' && (S.oz.on || o.liv)));     // Ozon's tracking does that one
+    const acts = (canSend(o) ? '<button type="button" class="qbtn" data-ozopen>Livraison</button>' : '') + next.map((a) => '<button type="button" class="qbtn' + (a[2] ? ' x' : '') + '" data-to="' + esc(a[1]) + '"' + (S.pending[o.id] ? ' disabled' : '') + '>' + esc(a[0]) + '</button>').join('');
     return '<tr data-id="' + esc(o.id) + '" class="' + (isNew(o) ? 'is-new' : '') + (S.open === o.id ? ' is-open' : '') + '" tabindex="0">' +
       '<td class="c-id">' + esc(o.id) + (isNew(o) ? '<span class="new-tag">Nouveau</span>' : '') + '<span class="c-date-m">' + esc(o.recu) + '</span></td>' +
       '<td class="c-date">' + esc(o.recu) + '</td>' +
@@ -329,7 +346,7 @@
       '<td class="c-city">' + esc(o.ville) + '</td>' +
       '<td class="c-art"><span>' + esc(o.articles) + (n > 1 || o.nb > 1 ? ' <em>· ' + o.nb + ' art.</em>' : '') + '</span></td>' +
       '<td class="num c-tot">' + dh(o.total) + '</td>' +
-      '<td class="c-st"><span class="pill' + (S.pending[o.id] ? ' pending' : '') + '" data-s="' + esc(o.statut) + '">' + esc(o.statut) + '</span></td>' +
+      '<td class="c-st"><span class="pill' + (S.pending[o.id] ? ' pending' : '') + '" data-s="' + esc(o.statut) + '">' + esc(o.statut) + '</span>' + (o.liv ? '<small class="c-oz' + (ozAlert(o) ? ' warn' : '') + '">' + esc(ozState(o)) + '</small>' : '') + '</td>' +
       '<td class="c-act"><span class="qa">' + acts + '</span></td></tr>';
   }
   function renderEmptyError(msg) {
@@ -349,6 +366,7 @@
     if (!S.open && !S.cl.open) lastFocus = document.activeElement;
     S.open = id; S.cl.open = null; S.back = back || null;
     if (isNew(o)) { markSeen(id); }
+    S.oz.form = null;
     renderDrawer(o);
     el.drawer.hidden = false; el.scrim.hidden = false; document.body.classList.add('no-scroll');
     el.drawer.scrollTop = 0;
@@ -379,17 +397,19 @@
     const h = (o.hist && o.hist.length ? o.hist : [{ at: o.recu, to: 'Nouvelle', by: 'site' }]).slice().reverse();
     return h.map((x) => {
       const s = x.to && STATUSES.indexOf(x.to) >= 0 ? x.to : '';
-      const txt = x.note ? esc(x.note) : x.by === 'site' ? 'Commande reçue du site' : (x.from ? esc(x.from) + ' → ' : '') + '<b>' + esc(x.to) + '</b>';
+      const txt = x.note ? esc(x.note) : x.by === 'site' ? 'Commande reçue du site' : (x.from ? esc(x.from) + ' → ' : '') + '<b>' + esc(x.to) + '</b>' + (x.by === 'Ozon Express' ? ' (Ozon Express)' : '');
       return '<li' + (s ? ' data-s="' + esc(s) + '" ' : '') + '><span>' + txt + '</span><time>' + esc(x.at || '') + '</time></li>';
     }).join('');
   }
   function renderDrawer(o, fromRefresh) {
-    const ta = el.drawer.querySelector('textarea');
+    const ta = el.drawer.querySelector('#noteTa');
     const editing = fromRefresh && ta && (document.activeElement === ta || ta.value !== ta.defaultValue);
     const draft = editing ? ta.value : null;
     const its = items(o);
     const disc = Math.round(o.sousTotal * (o.remise || 0) / 100);
     const tel = digits(o.tel);
+    const at = fromRefresh ? el.drawer.scrollTop : 0;
+    const typing = fromRefresh && el.drawer.contains(document.activeElement) && document.activeElement.dataset.oz;
     el.drawer.innerHTML =
       (S.back ? '<button type="button" class="btn btn-ghost-d d-back" data-client="' + esc(S.back) + '">‹ Retour à la fiche client</button>' : '') +
       '<div class="d-card d-head"><div class="d-row"><div><div class="d-id">' + esc(o.id) + ' · ' + esc(o.recu) + '</div><h2 class="d-name" id="dTitle">' + esc(o.nom) + '</h2></div>' +
@@ -408,7 +428,7 @@
         '<div><span>Livraison</span><span>' + (o.livraison ? dh(o.livraison) : 'Offerte') + '</span></div>' +
         (o.points ? '<div><span>Déduction</span><span>− ' + dh(o.points) + '</span></div>' : '') +
         '<div class="grand"><span>Total à encaisser</span><span>' + dh(o.total) + '</span></div></div></div>' +
-      accountCard(o) +
+      ozCard(o) + accountCard(o) +
       '<div class="d-card note"><div class="d-row"><span class="d-h">Note interne</span><small>' + (o.maj ? 'Mis à jour le ' + esc(o.maj) : '') + '</small></div>' +
         '<textarea id="noteTa" maxlength="1000" placeholder="Ex. rappeler après 18 h, adresse précise…">' + esc(o.note) + '</textarea>' +
         '<div class="d-row"><small>Visible uniquement dans l\'admin et l\'onglet Gestion.</small><button type="button" class="btn btn-dark" data-note>Enregistrer la note</button></div></div>' +
@@ -419,7 +439,140 @@
          ['Compte client', o.client || '—'], ['Source (pub)', o.source || '—', 1]]
           .map((f) => '<div' + (f[2] ? ' class="wide"' : '') + '><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') +
       '</dl></div>';
-    if (draft != null) { const nt = el.drawer.querySelector('textarea'); nt.value = draft; }
+    if (draft != null) { const nt = el.drawer.querySelector('#noteTa'); nt.value = draft; }
+    if (at) el.drawer.scrollTop = at;
+    if (typing) { const f = el.drawer.querySelector('[data-oz="' + typing + '"]'); if (f) { f.focus({ preventScroll: true }); if (f.setSelectionRange) f.setSelectionRange(f.value.length, f.value.length); } }
+  }
+
+  // ---------- livraison (Ozon Express) ----------
+  // The browser never talks to Ozon: the Google script holds the key and does it.
+  const OZ_BAD = /refus|annul|erreur|injoignable|pas de? ?rep|pas reponse|boite vocal|hors|sans adresse|non.couverte|endommag|retard|saisi|retour par/;
+  const OZ_PDF = 'https://client.ozoneexpress.ma/pdf-delivery-note';
+  function ozState(o) { const l = o.liv; return l.etat === 'Envoyé' ? l.statut : l.etat === 'Échec' ? 'Colis refusé' : 'Colis à vérifier'; }
+  function ozAlert(o) { return o.liv.etat !== 'Envoyé' || OZ_BAD.test(norm(o.liv.statut)); }
+  function ozOver(l) { return /^(retourne|annule)/.test(norm(l.statut)); }
+  function canSend(o) { return S.oz.on && o.statut === 'Confirmée' && (!o.liv || o.liv.etat !== 'Envoyé' || ozOver(o.liv)); }
+  // "KENITRA VILLE", "Assa-VILLE", "Essaouira الصويرة" -> the plain town name
+  function town(s) { return norm(s).replace(/[^a-z0-9]+/g, ' ').replace(/\bville\b/g, '').replace(/\s+/g, ' ').trim(); }
+  function cityHits(text) {
+    const q = town(text); if (!q || !S.oz.cities) return [];
+    const words = q.split(' ');
+    return S.oz.cities.map((c) => { const t = town(c[1]); return [c, t === q ? 0 : t.indexOf(q) === 0 ? 1 : words.every((w) => t.indexOf(w) >= 0) ? 2 : 9]; })
+      .filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1] || a[0][1].localeCompare(b[0][1], 'fr'));
+  }
+  function ozForm(o) {
+    if (S.oz.form && S.oz.form.id === o.id) return S.oz.form;
+    const c = S.clients[o.client] || {}, l = o.liv || {};
+    const f = S.oz.form = { id: o.id, q: l.ville || o.ville, city: l.villeId || 0, address: l.adresse || c.adresse || '', note: '', open: false, unsure: !!(o.liv && l.etat === 'Envoi en cours'), err: l.etat === 'Échec' ? l.com : '' };
+    pickCity(f);
+    return f;
+  }
+  function pickCity(f) {                                  // only an exact and single match is chosen for you
+    if (f.city || !S.oz.cities) return;
+    const same = cityHits(f.q).filter((x) => x[1] === 0);
+    if (same.length === 1) { f.city = same[0][0][0]; f.q = same[0][0][1]; }
+  }
+  async function loadCities() {
+    if (S.oz.cities || S.oz.loading) return;
+    S.oz.loading = true;
+    try { S.oz.cities = (await api('oz_cities')).cities || []; if (S.oz.form) pickCity(S.oz.form); }
+    catch (e) { S.oz.cityErr = errText(e); }
+    S.oz.loading = false;
+    const o = S.open && byId(S.open); if (o) renderDrawer(o, true);
+  }
+  function cityList(f) {
+    if (S.oz.cityErr && !S.oz.cities) return '<p class="oz-err" role="alert">' + esc(S.oz.cityErr) + '</p><button type="button" class="btn" data-ozcities>Réessayer</button>';
+    if (!S.oz.cities) return '<small class="d-muted">Chargement des villes…</small>';
+    if (f.city) { const c = S.oz.cities.find((x) => x[0] === f.city); return c ? '<small class="d-muted">Ville choisie : ' + esc(c[1]) + '. Tarif Ozon Express : ' + dh(c[2]) + '.</small>' : ''; }
+    const hits = cityHits(f.q);
+    if (!hits.length) return '<small class="d-muted">' + (f.q ? 'Aucune ville trouvée. Essayez un autre nom.' : 'Tapez le nom de la ville.') + '</small>';
+    return '<small class="d-muted">' + (hits.length > 30 ? 'Choisissez, ou précisez le quartier :' : 'Choisissez la ville ou le quartier :') + '</small><div class="oz-cities">' +
+      hits.slice(0, 30).map((x) => '<button type="button" data-ozcity="' + x[0][0] + '"><span>' + esc(x[0][1]) + '</span><span>' + dh(x[0][2]) + '</span></button>').join('') + '</div>';
+  }
+  function ozCard(o) {
+    const l = o.liv;
+    if (!S.oz.on && !l) return '';
+    let h = '<div class="d-card oz" id="ozCard"><span class="d-h">Livraison Ozon Express</span>';
+    if (l && l.etat === 'Envoyé') {
+      const busy = S.oz.busy === 'track';
+      h += '<div class="oz-now' + (ozAlert(o) ? ' warn' : '') + '"><b>' + esc(l.statut || 'Nouveau Colis') + '</b>' + (l.le ? '<small>' + esc(l.le) + '</small>' : '') + (l.com ? '<p>' + esc(l.com) + '</p>' : '') + '</div>' +
+        '<dl class="fields">' + [['N° de suivi', l.code, 1], ['Ville', l.ville], ['À encaisser', dh(l.montant)], ['Adresse', l.adresse, 1], ['Envoyé le', l.cree], ['Dernier suivi', l.vu || 'pas encore']]
+          .map((f) => '<div' + (f[2] ? ' class="wide"' : '') + '><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>').join('') + '</dl><div class="oz-act">' +
+        (S.oz.on && !l.fini ? '<button type="button" class="btn btn-dark" data-oztrack' + (busy ? ' disabled' : '') + '>' + (busy ? 'Vérification…' : 'Actualiser le suivi') + '</button>' : '') +
+        '<button type="button" class="btn" data-copy="' + esc(l.code) + '">Copier le suivi</button>' + (l.bonOk ? pdfLinks(l.bon) : '') + '</div>';
+      if (o.statut === 'Annulée' && !l.fini && !ozOver(l)) h += '<p class="oz-err">Commande annulée ici, mais le colis existe toujours chez Ozon Express. Annulez-le aussi dans leur espace.</p>';
+      if (!canSend(o)) return h + '</div>';
+      h += '<p class="oz-sub">Envoyer un nouveau colis</p>';
+    }
+    if (!canSend(o)) {
+      if (l && l.etat !== 'Envoyé') return h + '<p>' + esc(ozState(o)) + (l.com ? ' : ' + esc(l.com) : '') + '</p></div>';
+      return h + '<small class="d-muted">' + (o.statut === 'Nouvelle' ? 'Confirmez d\'abord la commande avec le client. Le formulaire d\'envoi apparaîtra ici.' : 'Aucun colis créé depuis l\'admin.') + '</small></div>';
+    }
+    const f = ozForm(o), busy = S.oz.busy === 'send';
+    if (!S.oz.cities && !S.oz.cityErr) loadCities();
+    return h + '<form class="oz-form" id="ozForm" novalidate>' +
+      (f.unsure ? '<p class="oz-err" role="alert">L\'envoi précédent n\'a pas eu de réponse. Cherchez le n° ' + esc((l && l.code) || o.id) + ' dans la liste des colis Ozon Express.</p>' +
+        '<label class="chk"><input type="checkbox" data-oz="force"' + (f.force ? ' checked' : '') + '><span>J\'ai vérifié, ce colis n\'existe pas chez Ozon Express</span></label>' : '') +
+      (f.err ? '<p class="oz-err" role="alert">' + esc(f.err) + '</p>' : '') +
+      '<label class="fld"><span>Ville ou quartier</span><input type="text" data-oz="q" value="' + esc(f.q) + '" autocomplete="off" spellcheck="false" maxlength="80"></label><div id="ozCities">' + cityList(f) + '</div>' +
+      '<label class="fld"><span>Adresse donnée par le client</span><input type="text" data-oz="address" value="' + esc(f.address) + '" autocomplete="off" maxlength="200" placeholder="Rue, n°, repère…"></label>' +
+      '<label class="fld"><span>Consigne pour le livreur (facultatif)</span><input type="text" data-oz="note" value="' + esc(f.note) + '" autocomplete="off" maxlength="200" placeholder="Ex. appeler après 18 h"></label>' +
+      '<label class="chk"><input type="checkbox" data-oz="open"' + (f.open ? ' checked' : '') + '><span>Le client peut ouvrir le colis avant de payer</span></label>' +
+      '<div class="tots"><div class="grand"><span>Le livreur encaisse</span><span>' + dh(o.total) + '</span></div></div>' +
+      (o.total > 5000 ? '<small class="d-muted">Au-dessus de 5 000 DH, Ozon Express demande une valeur déclarée : le total de la commande est envoyé.</small>' : '') +
+      '<button type="submit" class="btn btn-red btn-lg"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Envoi…' : 'Créer le colis') + '</button></form></div>';
+  }
+  function pdfLinks(bon) {
+    const q = '?dn-ref=' + encodeURIComponent(bon), a = (p, t) => '<a class="btn" target="_blank" rel="noopener noreferrer" href="' + OZ_PDF + p + q + '">' + t + '</a>';
+    return a('-tickets-4-4', 'Étiquettes 10 × 10') + a('-tickets', 'Étiquettes A4') + a('', 'Bon de ramassage');
+  }
+  async function sendParcel(id) {
+    const o = byId(id), f = S.oz.form;
+    if (!o || !f || f.id !== id || S.oz.busy) return;
+    f.err = !f.city ? errText({ code: 'oz_city' }) : f.address.trim().length < 5 ? errText({ code: 'oz_address' }) : '';
+    if (f.err) { renderDrawer(o, true); const x = el.drawer.querySelector('[data-oz="' + (f.city ? 'address' : 'q') + '"]'); if (x) x.focus(); return; }
+    S.oz.busy = 'send'; renderDrawer(o, true);
+    let cur;
+    try {
+      const d = await api('oz_send', { id: id, city: f.city, address: f.address.trim(), note: f.note.trim(), open: f.open, force: !!f.force });
+      cur = byId(id); if (cur) cur.liv = d.liv;
+      if (S.oz.form === f) S.oz.form = null;
+      toast(d.recovered ? 'Colis retrouvé chez Ozon Express : ' + d.liv.code : 'Colis créé : ' + d.liv.code);
+    } catch (e) {
+      f.err = errText(e); f.force = false;
+      // no answer (from Ozon or from Google): the parcel may exist, never invite a blind second try
+      if (e.code === 'oz_unsure' || e.code === 'timeout' || e.code === 'network' || e.data && e.data.unsure) f.unsure = true;
+      if (e.code === 'oz_already' && (cur = byId(id)) && e.data.liv) { cur.liv = e.data.liv; S.oz.form = null; }
+      toast(errText(e), true);
+      if (e.code === 'bad_key' || e.code === 'expired' || e.code === 'locked') { S.oz.busy = ''; dropKey(); showLogin(errText(e)); return; }
+    }
+    S.oz.busy = ''; render(); cur = byId(id); if (cur && S.open === id) renderDrawer(cur, true);
+  }
+  async function trackParcel(id) {
+    if (S.oz.busy) return;
+    S.oz.busy = 'track'; renderDrawer(byId(id), true);
+    try { const d = await api('oz_track', { id: id }); toast(d.checked ? 'Suivi à jour' : 'Pas encore de suivi pour ce colis'); S.oz.busy = ''; await load(false); }
+    catch (e) { toast(errText(e), true); }
+    S.oz.busy = ''; const o = byId(id); if (o && S.open === id) renderDrawer(o, true);
+  }
+  // parcels created but not on a pickup slip yet
+  const toPick = () => S.orders.filter((o) => o.liv && o.liv.etat === 'Envoyé' && !o.liv.fini && !o.liv.bonOk && (o.liv.bon || norm(o.liv.statut) === 'nouveau colis'));
+  function renderBon() {
+    const n = S.oz.on ? toPick().length : 0, last = S.oz.lastBon;
+    el.bon.hidden = !n && !last;
+    if (el.bon.hidden) return;
+    const s = n > 1 ? 's' : '';
+    el.bon.innerHTML = n ? '<p><b>' + n + ' colis prêt' + s + '</b> Le bon prévient Ozon Express qu\'il y a des colis à ramasser, et donne les étiquettes à imprimer.</p>' +
+      (S.oz.ask ? '<div><button type="button" class="btn btn-dark" data-bon="go"' + (S.oz.busy ? ' disabled' : '') + '>' + (S.oz.busy ? 'Création…' : 'Oui, créer le bon') + '</button><button type="button" class="btn btn-white" data-bon="no"' + (S.oz.busy ? ' disabled' : '') + '>Pas maintenant</button></div>'
+        : '<div><button type="button" class="btn btn-dark" data-bon="ask">Bon et étiquettes</button></div>')
+      : '<p><b>Bon ' + esc(last) + ' créé</b> Imprimez les étiquettes et collez-les sur les colis.</p><div>' + pdfLinks(last) + '</div>';
+  }
+  async function makeBon() {
+    if (S.oz.busy) return;
+    S.oz.busy = 'bon'; renderBon();
+    try { const d = await api('oz_bon'); S.oz.lastBon = d.bon; toast('Bon ' + d.bon + ' créé (' + d.count + ' colis)'); S.oz.busy = ''; await load(false); }
+    catch (e) { toast(errText(e), true); }
+    S.oz.busy = ''; S.oz.ask = false; render();
   }
 
   // orders placed while signed in to a customer account
@@ -457,7 +610,7 @@
     render(); const cur = byId(id); if (S.open === id && cur) renderDrawer(cur);
   }
   async function saveNote(id) {
-    const o = byId(id); const ta = el.drawer.querySelector('textarea'); const btn = el.drawer.querySelector('[data-note]');
+    const o = byId(id); const ta = el.drawer.querySelector('#noteTa'); const btn = el.drawer.querySelector('[data-note]');
     if (!o || !ta) return;
     const note = ta.value.trim();
     if (note === (o.note || '')) { toast('Note inchangée'); return; }
@@ -479,7 +632,7 @@
       const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
       document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e2) {} t.remove();
     }
-    toast('Numéro copié : ' + text);
+    toast('Copié : ' + text);
   }
   function csvCell(v) {
     let s = String(v == null ? '' : v);
@@ -490,8 +643,8 @@
     const list = filtered().list;
     if (!list.length) { toast('Rien à exporter', true); return; }
     const cut = list.some((o) => o.points);                     // old orders with a deduction: without it the total would not add up
-    const head = ['Reçue le', 'N° commande', 'Nom', 'Téléphone', 'Ville', 'Articles', 'Taille', 'Couleur', 'Nb articles', 'Sous-total (DH)', 'Code promo', 'Remise (%)', 'Livraison (DH)', 'Total (DH)', 'Statut', 'Note interne', 'Mis à jour le', 'Compte client', 'Source (pub)'].concat(cut ? ['Déduction (DH)'] : []);
-    const lines = [head].concat(list.map((o) => [o.recu, o.id, o.nom, o.tel, o.ville, o.articles, o.taille, o.couleur, o.nb, o.sousTotal, o.promo, o.remise, o.livraison, o.total, o.statut, o.note, o.maj, o.client || '', o.source || ''].concat(cut ? [o.points || 0] : [])));
+    const head = ['Reçue le', 'N° commande', 'Nom', 'Téléphone', 'Ville', 'Articles', 'Taille', 'Couleur', 'Nb articles', 'Sous-total (DH)', 'Code promo', 'Remise (%)', 'Livraison (DH)', 'Total (DH)', 'Statut', 'Note interne', 'Mis à jour le', 'Compte client', 'Source (pub)', 'N° de suivi', 'Statut Ozon'].concat(cut ? ['Déduction (DH)'] : []);
+    const lines = [head].concat(list.map((o) => [o.recu, o.id, o.nom, o.tel, o.ville, o.articles, o.taille, o.couleur, o.nb, o.sousTotal, o.promo, o.remise, o.livraison, o.total, o.statut, o.note, o.maj, o.client || '', o.source || '', o.liv ? o.liv.code : '', o.liv ? ozState(o) : ''].concat(cut ? [o.points || 0] : [])));
     const csv = '\ufeff' + lines.map((r) => r.map(csvCell).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -677,12 +830,20 @@
   el.pager.addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (!b) return; S.page += +b.dataset.pg; render(); el.table.scrollIntoView({ block: 'nearest' }); });
   el.rows.addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    if (e.target.closest('[data-ozopen]')) { openDrawer(tr.dataset.id); const c = $('#ozCard'); if (c) c.scrollIntoView({ block: 'start' }); return; }
     const q = e.target.closest('[data-to]');
     if (q) { e.stopPropagation(); setStatus(tr.dataset.id, q.dataset.to); return; }
     openDrawer(tr.dataset.id);
   });
   el.rows.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr[data-id]')) { e.preventDefault(); openDrawer(e.target.dataset.id); } });
+  el.bon.addEventListener('click', (e) => { const b = e.target.closest('[data-bon]'); if (!b) return; if (b.dataset.bon === 'go') return makeBon(); S.oz.ask = b.dataset.bon === 'ask'; renderBon(); });
   el.scrim.addEventListener('click', () => closeDrawer());
+  el.drawer.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'ozForm' && S.open) sendParcel(S.open); });
+  el.drawer.addEventListener('input', (e) => {
+    const k = e.target.dataset.oz, f = S.oz.form; if (!k || !f) return;
+    f[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (k === 'q') { f.city = 0; $('#ozCities').innerHTML = cityList(f); }
+  });
   el.views.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b && b.dataset.v !== S.view) setView(b.dataset.v); });
   let cqT;
   el.cq.addEventListener('input', () => { clearTimeout(cqT); cqT = setTimeout(() => { S.cl.q = el.cq.value.trim(); S.cl.page = 0; renderClients(); }, 120); });
@@ -701,6 +862,10 @@
       if (byId(co.dataset.oid)) return openDrawer(co.dataset.oid, S.cl.open);
       return toast('Commande ' + co.dataset.oid + ' pas encore dans la liste : actualisez (R).', true);
     }
+    if (e.target.closest('[data-oztrack]') && S.open) return trackParcel(S.open);
+    if (e.target.closest('[data-ozcities]')) { S.oz.cityErr = ''; $('#ozCities').innerHTML = cityList(S.oz.form); return loadCities(); }
+    const oc = e.target.closest('[data-ozcity]');
+    if (oc && S.oz.form) { const c = S.oz.cities.find((x) => x[0] === +oc.dataset.ozcity); S.oz.form.city = c[0]; S.oz.form.q = c[1]; const i = el.drawer.querySelector('[data-oz="q"]'); i.value = c[1]; $('#ozCities').innerHTML = cityList(S.oz.form); i.focus({ preventScroll: true }); return; }
     const s = e.target.closest('[data-to]'); if (s && S.open) return setStatus(S.open, s.dataset.to);
     if (e.target.closest('[data-note]') && S.open) return saveNote(S.open);
     const c = e.target.closest('[data-copy]'); if (c) return copy(c.dataset.copy);
