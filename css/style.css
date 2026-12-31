@@ -43,19 +43,16 @@ svg { display: block; fill: currentColor; }
 /* Colours of each slide: title, text, accent (main button, dots), menu, icon buttons */
 .hero[data-slide="1"] {
   --title: #8f640f; --copy: #4d3a14; --accent: #94660f; --on-accent: #fff;
-  --mark: linear-gradient(90deg, #c99a35, #fff 70%);
   --menu: rgba(143, 100, 15, .16); --menu-hover: rgba(143, 100, 15, .3); --menu-on: #94660f; --menu-ink: #4d3a14; --menu-on-ink: #fff;
   --chip: #fff; --chip-ink: #4d3a14; --line: rgba(143, 100, 15, .25);
 }
 .hero[data-slide="2"] {
   --title: #fff; --copy: #e4e4e4; --accent: #fff; --on-accent: #111;
-  --mark: linear-gradient(90deg, #fff 35%, #555 60%);
   --menu: rgba(255, 255, 255, .5); --menu-hover: rgba(255, 255, 255, .8); --menu-on: #fff; --menu-ink: #111; --menu-on-ink: #111;
   --chip: #111; --chip-ink: #fff; --line: rgba(128, 128, 128, .45);
 }
 .hero[data-slide="3"] {
   --title: #ffa500; --copy: #fff; --accent: #ffa500; --on-accent: #0b2359;
-  --mark: linear-gradient(#fff, #fff);
   --menu: rgba(255, 255, 255, .85); --menu-hover: #fff; --menu-on: #ffa500; --menu-ink: #0b2359; --menu-on-ink: #0b2359;
   --chip: #fff; --chip-ink: #0b2359; --line: rgba(255, 255, 255, .3);
 }
@@ -74,12 +71,30 @@ svg { display: block; fill: currentColor; }
 .hero__bg:nth-child(3) { background: linear-gradient(110deg, #0a2360 12%, #1a48ad 44%, #ff7a00 66%, #ffa500 92%); }
 .hero[data-slide="1"] .hero__bg:nth-child(1), .hero[data-slide="2"] .hero__bg:nth-child(2), .hero[data-slide="3"] .hero__bg:nth-child(3) { opacity: 1; }
 .hero__art .hero__halftone { width: 100%; height: 100%; object-fit: cover; }
-.hero__art .hero__wordmark {
+/* the big word behind each product: RS 100, RS 11V, BODY SHIELD (drawn by _preview/build_marks.py).
+   Its two parts stay on either side of the gloves, or stacked beside the vest. */
+.hero__art .hero__mark {
   inset: 13.94% 4.9% auto 3.9%;
-  aspect-ratio: 4651 / 700;
+  height: 13.726vw;
   background: var(--mark);
-  -webkit-mask: url("../assets/wordmark.svg") 0 0 / 100% 100% no-repeat;
-          mask: url("../assets/wordmark.svg") 0 0 / 100% 100% no-repeat;
+  -webkit-mask: var(--a) 0 0 / auto 100% no-repeat, var(--b) 100% 0 / auto 100% no-repeat;
+          mask: var(--a) 0 0 / auto 100% no-repeat, var(--b) 100% 0 / auto 100% no-repeat;
+  opacity: 0;
+  transform: translateY(14%);
+  transition: opacity .35s, transform 0s .35s;
+}
+.hero__mark:nth-of-type(4) { --a: url("../assets/mark-rs.svg"); --b: url("../assets/mark-100.svg"); --mark: linear-gradient(90deg, #c99a35, #fff 70%); }
+.hero__mark:nth-of-type(5) { --a: url("../assets/mark-rs.svg"); --b: url("../assets/mark-11v.svg"); --mark: linear-gradient(90deg, #fff 35%, #555 60%); }
+.hero__mark:nth-of-type(6) { --a: url("../assets/mark-body.svg"); --b: url("../assets/mark-shield.svg"); --mark: linear-gradient(#fff, #fff); }
+.hero__art .hero__mark:nth-of-type(6) {
+  --h: clamp(44px, 27svh - 115px, 8.4vw);
+  height: calc(var(--h) * 2.14);
+  -webkit-mask-size: auto var(--h); mask-size: auto var(--h);
+  -webkit-mask-position: 0 0, 0 100%; mask-position: 0 0, 0 100%;
+}
+.hero[data-slide="1"] .hero__mark:nth-of-type(4), .hero[data-slide="2"] .hero__mark:nth-of-type(5), .hero[data-slide="3"] .hero__mark:nth-of-type(6) {
+  opacity: 1; transform: none;
+  transition: opacity .6s .25s, transform .8s .25s cubic-bezier(.2, .8, .2, 1);
 }
 
 /* the product leaves to the left while the next one comes in from the right */
@@ -789,11 +804,15 @@ html:not(.js) .stage { display: none; }
   .hero__bg:nth-child(1) { background: linear-gradient(190deg, #b67f1c, #e3bd5f 32%, #fbf0d2 58%, #fff 72%); }
   .hero__bg:nth-child(2) { background: linear-gradient(190deg, #fff 12%, #bdbdbd 36%, #2b2b2b 60%, #080808 74%); }
   .hero__bg:nth-child(3) { background: linear-gradient(190deg, #ffa500, #ff7a00 34%, #1a48ad 60%, #0a2360 78%); }
-  .hero[data-slide="1"] { --mark: linear-gradient(#fff, #fff); }
-  .hero[data-slide="2"] { --mark: linear-gradient(#555, #555); }
   .hero[data-slide="2"] .nav__logo { color: #000; }
-  .hero__art .hero__wordmark { inset: 92px var(--pad) auto; }
-  .hero__art .hero__product:nth-child(n) { inset: 86px 5% calc(var(--title-size) * 2 + 205px); } /* stays above the text */
+  /* on one line above the product */
+  .hero__art .hero__mark { --w: calc(100vw - 2 * var(--pad)); inset: 92px var(--pad) auto; height: calc(var(--w) * .262); }
+  .hero__mark:nth-of-type(4) { --mark: linear-gradient(#fff, #fff); }
+  .hero__mark:nth-of-type(5) { --mark: linear-gradient(#555, #555); }
+  .hero__art .hero__mark:nth-of-type(5) { height: calc(var(--w) * .283); }
+  .hero__art .hero__mark:nth-of-type(6) { --h: calc(var(--w) * .119); height: var(--h); -webkit-mask-position: 0 0, 100% 0; mask-position: 0 0, 100% 0; }
+  .hero__art .hero__product:nth-child(n) { inset: clamp(86px, 18.5svh, max(154px, 22vw + 40px)) 5% calc(var(--title-size) * 2 + 205px); } /* between the big word and the text */
+  .hero__art .hero__product:nth-last-child(1) { top: calc(100px + (100vw - 2 * var(--pad)) * .119); }
   .nav.is-stuck { height: 60px; }
   .nav.is-stuck .nav__links { inset: 60px 0 auto; }
   .perks { grid-template-columns: 1fr 1fr; padding: 0; }
