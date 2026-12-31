@@ -1,0 +1,62 @@
+/* Terms, privacy and legal notice. Loaded after style.css and product.css. */
+.legal { max-width: calc(1240px + 2 * var(--pad)); margin: 0 auto; padding-bottom: 112px; }
+.legal__top { padding: 24px 0 56px; }
+.pdp .legal__top h1 { margin-top: 20px; max-width: 16ch; font-size: clamp(42px, 5.8vw, 88px); line-height: 1.2; letter-spacing: 0; text-transform: uppercase; text-wrap: balance; }
+.legal__lead { max-width: 60ch; margin-top: 8px; font-size: 18px; line-height: 29px; }
+.legal__pages { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.legal__pages a {
+  display: grid; place-items: center; min-height: 52px; padding: 8px 22px;
+  background: var(--panel);
+  font: 400 17px/1.25 "Anton", Impact, sans-serif; letter-spacing: .02em; text-transform: uppercase;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  transition: background-color .2s;
+}
+.legal__pages a:hover { background: var(--panel-2); }
+.legal__pages a[aria-current] { background: var(--orange); }
+.legal__pages a:focus-visible { box-shadow: inset 0 0 0 3px var(--ink); }
+
+.legal__body { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: start; }
+.legal__toc { position: sticky; top: 96px; max-height: calc(100svh - 120px); overflow-y: auto; font-size: 16px; line-height: 23px; }
+.legal__toc--small { display: none; }
+.legal__toc p, .legal__toc summary { font: 400 22px/1.3 "Anton", Impact, sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+.legal__toc p { padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.legal__toc li { border-bottom: 1px solid var(--line); }
+.legal__toc a { display: block; padding: 10px 0; }
+.legal__toc a:hover { text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+.legal__text { max-width: 74ch; font-size: 17px; line-height: 29px; overflow-wrap: break-word; }
+.legal__text > p:first-child { color: var(--muted); }
+.legal__text :is(p, ul) + :is(p, ul) { margin-top: 16px; }
+.pdp .legal__text h2 { margin: 64px 0 20px; padding-top: 24px; border-top: 2px solid var(--ink); font-size: clamp(30px, 3vw, 40px); line-height: 1.2; text-transform: uppercase; }
+.legal__text p:first-child + h2, .legal__text p:first-child + section h2 { margin-top: 24px; }
+.pdp .legal__text h3 { margin: 40px 0 12px; font-size: 24px; line-height: 1.35; }
+.legal__text h2 + h3 { margin-top: 0; }
+.legal__text h4 { margin: 28px 0 8px; font-size: 18px; font-weight: 600; line-height: 27px; }
+.legal__text strong { font-weight: 600; }
+.legal__text li { position: relative; padding-left: 24px; }
+.legal__text li + li { margin-top: 10px; }
+.legal__text li::before { content: ""; position: absolute; top: 11px; left: 2px; width: 8px; height: 8px; background: var(--orange); clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px); }
+.legal__text a { text-decoration: underline; text-underline-offset: 3px; }
+.legal__text a:hover { text-decoration-color: var(--orange); text-decoration-thickness: 2px; }
+.legal__text :is(h2, section) { scroll-margin-top: 72px; }
+/* the shop's own details, still to be filled in */
+.legal__text [data-todo] { padding: 2px 6px; background: var(--tint); }
+
+@media (max-width: 900px) {
+  .legal { padding-bottom: 72px; }
+  .legal__top { padding: 16px 0 32px; }
+  .legal__lead { font-size: 17px; line-height: 27px; }
+  .legal__pages { gap: 6px; margin-top: 24px; }
+  .legal__pages a { min-height: 48px; padding: 8px 14px; font-size: 15px; }
+  .legal__body { grid-template-columns: minmax(0, 1fr); }
+  .legal__toc { display: none; }
+  .legal__toc--small { display: block; position: static; max-height: none; padding: 0 20px; background: var(--panel); }
+  .legal__toc summary { padding: 16px 0; cursor: pointer; }
+  .legal__toc--small li { border-color: #d9d2c9; }
+  .legal__toc--small li:last-child { border: 0; }
+  .legal__text { line-height: 28px; }
+  .pdp .legal__text h2 { margin-top: 48px; }
+}
+@media print {
+  .nav, .footer, .legal__toc, .legal__pages, .wa-float { display: none !important; }
+}

@@ -603,6 +603,52 @@ def account_page():
 
 (ROOT / 'compte.html').write_text(account_page(), encoding='utf-8', newline='\n')
 
+LEGAL = {'cgv': ('CGV', 'Conditions générales de vente'),
+         'confidentialite': ('Confidentialité', 'Confidentialité'),
+         'mentions-legales': ('Mentions légales', 'Mentions légales')}
+
+
+def legal_page(name):
+    """Terms, privacy, legal notice: the current page's text, word for word, in the new site's frame.
+    Only the link to the prize draw's rules is left out."""
+    src = old(f'{name}.html')
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    data = ''.join('\n  ' + d for d in re.findall(r'<script type="application/ld\+json">.*?</script>', src, re.S))
+    text = one(r'<div class="legal-text">(.*?)\s*</div>\s*</div>\s*</main>', src, 1).strip()
+    toc = one(r'<nav class="legal-toc" aria-label="Sommaire">(<ol>.*?</ol>)</nav>', src, 1)
+    assert 'tirage' not in (text + toc).lower() and '<div' not in text
+    assert {t for t in re.findall(r'href="#([^"]+)"', toc)} <= set(re.findall(r'id="([^"]+)"', text))
+    lead = one(r'<p class="legal-sub">(.*?)</p>', src, 1).replace('Conditions générales de vente&nbsp;: c', 'C')
+    links = ''.join(f'<li><a href="{k}"{" aria-current=" + chr(34) + "page" + chr(34) if k == name else ""}>{v[0]}</a></li>'
+                    for k, v in LEGAL.items())
+    main = f'''<main class="pdp legal" id="main" tabindex="-1">
+    <div class="legal__top">
+      <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="./">Accueil</a></li><li><span aria-current="page">{LEGAL[name][0]}</span></li></ol></nav>
+      <h1>{LEGAL[name][1]}</h1>
+      <p class="legal__lead">{lead}</p>
+      <nav aria-label="Pages légales"><ul class="legal__pages">{links}</ul></nav>
+    </div>
+    <div class="legal__body">
+      <nav class="legal__toc" aria-label="Sommaire"><p>Sommaire</p>{toc}</nav>
+      <details class="legal__toc legal__toc--small"><summary>Sommaire</summary>{toc}</details>
+      <div class="legal__text">
+{text}
+      </div>
+    </div>
+  </main>'''
+    return swap(lists['gants'],
+                (r'<title>.*?(?=\s*<link rel="icon")', seo + data),
+                (r'css/list\.css', 'css/legal.css'),
+                (r'href="#produits">Aller aux produits', 'href="#main">Aller au contenu'),
+                (r'<a class="is-active" aria-current="page" href="gants"', '<a href="gants"'),
+                (r'<main.*?</main>', main),
+                (r'\s*<script src="js/list\.js"></script>', ''))
+
+
+for name in LEGAL:
+    (ROOT / f'{name}.html').write_text(legal_page(name), encoding='utf-8', newline='\n')
+
 used = {'script.min.js', 'assets/account.js', 'assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
 for p in products:
     body = page(p)
