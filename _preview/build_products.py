@@ -504,7 +504,32 @@ def thanks_page():
     return text
 
 
-(ROOT / 'commande.html').write_text(checkout_page(), encoding='utf-8', newline='\n')
+# wording that differs from the current site: (current text, new text)
+FORM_TEXT = (
+    ('06 ou 07 — nous vous appelons avant l’envoi.',
+     '06 ou 07 — nous vous appelons avant l’envoi. Si vous ne terminez pas votre commande, nous pouvons vous rappeler à ce numéro.'),
+    ('Vos coordonnées servent uniquement à confirmer et livrer votre commande (',
+     'Vos coordonnées servent à confirmer et livrer votre commande, ou à vous rappeler si vous ne la terminez pas ('),
+)
+PRIVACY_TEXT = (
+    ('Dernière mise à jour&nbsp;: 1er décembre 2026', 'Dernière mise à jour&nbsp;: 31 décembre 2026'),
+    ('<strong>Si vous rejoignez le club KOBG</strong> (formulaire «&nbsp;Rejoins le club KOBG&nbsp;» en bas des pages, facultatif)&nbsp;:',
+     '<strong>Si vous êtes déjà inscrit(e) au club KOBG</strong> (l’inscription n’est plus proposée sur le site)&nbsp;:'),
+    ('Les polices de caractères sont hébergées sur le site lui-même.',
+     'La police des textes est hébergée sur le site lui-même&nbsp;; celle des titres est chargée depuis Google Fonts, qui reçoit alors votre adresse IP et des informations sur votre navigateur.'),
+    ('et le seul script tiers exécuté par le site est le Meta Pixel.',
+     'et les seuls scripts tiers exécutés par le site sont le Meta Pixel et, uniquement si vous acceptez les notifications du site, celui de OneSignal.'),
+)
+
+
+def reword(text, pairs):
+    for current, new in pairs:
+        assert text.count(current) == 1, (text.count(current), current)
+        text = text.replace(current, new)
+    return text
+
+
+(ROOT / 'commande.html').write_text(reword(checkout_page(), FORM_TEXT), encoding='utf-8', newline='\n')
 (ROOT / 'merci.html').write_text(thanks_page(), encoding='utf-8', newline='\n')
 
 
@@ -616,6 +641,8 @@ def legal_page(name):
     seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
     data = ''.join('\n  ' + d for d in re.findall(r'<script type="application/ld\+json">.*?</script>', src, re.S))
     text = one(r'<div class="legal-text">(.*?)\s*</div>\s*</div>\s*</main>', src, 1).strip()
+    if name == 'confidentialite':
+        text = reword(text, PRIVACY_TEXT)
     toc = one(r'<nav class="legal-toc" aria-label="Sommaire">(<ol>.*?</ol>)</nav>', src, 1)
     assert 'tirage' not in (text + toc).lower() and '<div' not in text
     assert {t for t in re.findall(r'href="#([^"]+)"', toc)} <= set(re.findall(r'id="([^"]+)"', text))
@@ -651,7 +678,7 @@ for name in LEGAL:
 
 used = {'script.min.js', 'assets/account.js', 'assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
 for p in products:
-    body = page(p)
+    body = reword(page(p), FORM_TEXT)
     (ROOT / f"{p['url']}.html").write_text(body, encoding='utf-8', newline='\n')
     used |= {u for u in re.findall(r'(?<![\w/])((?:assets/)[\w./-]+\.\w+)', body)}
 # the preview needs these files of the current site; build.py leaves them out of A-PUBLIER
