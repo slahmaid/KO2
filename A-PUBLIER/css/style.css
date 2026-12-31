@@ -896,8 +896,15 @@ html:not(.js) .stage { display: none; }
   .punch__cta { margin-top: 24px; }
 }
 
-@media (max-width: 600px) {
+/* narrow card (phones, low windows): five colours and the button stay on one line, down to 320px */
+.card__info { container-type: inline-size; }
+@container (max-width: 500px) {
   .card__add span { display: none; }
+  .card__buy { gap: 12px; }
+  .card__add { padding: 0 14px; }
+  .swatches { --s: min(calc(16cqw - 19px), 40px); gap: 8px; }
+  .swatches button { width: var(--s); height: var(--s); }
+  .swatches button:hover, .swatches [aria-pressed="true"] { width: calc(var(--s) + 6px); height: calc(var(--s) + 6px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }

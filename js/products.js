@@ -4,6 +4,7 @@
 window.KOBG_MODELS = [
   { name: 'RS100 Professional', price: 2229, colors: [
     { slug: 'rs100-professional-noir', label: 'Noir', c: '#1d1d1d' },
+    { slug: 'rs100-professional-blanc', label: 'Blanc', c: 'linear-gradient(135deg, #fff 50%, #c9a45c 50%)', light: true },
     { slug: 'rs100-professional-rouge', label: 'Rouge', c: '#b3202e' },
     { slug: 'rs100-professional-bleu', label: 'Bleu', c: '#3468b4' },
     { slug: 'rs100-professional-vert', label: 'Vert', c: '#4caf5a' },
