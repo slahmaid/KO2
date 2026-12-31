@@ -47,7 +47,7 @@ dialogs = one(r'<!-- Recherche -->.*?(?=\n  <script)', home)
 csp = one(r'<meta http-equiv="Content-Security-Policy"[^>]*>', home)
 onload = one(r'<script>document\.documentElement.*?</script>', home)
 faq_item = {k: one(rf'<div class="faq__item[^"]*" id="faq-{k}">.*?</div></div>\s*</div>', home)
-            for k in ('livraison', 'delais', 'paiement', 'retours', 'sac-ou-sparring', 'authenticite')}
+            for k in ('livraison', 'delais', 'paiement', 'retours', 'tailles', 'sac-ou-sparring', 'authenticite')}
 
 nav = nav.replace('class="nav"', 'class="nav is-stuck"').replace('href="#accueil"', 'href="./"')
 nav = nav.replace(' class="is-active"', '').replace(' aria-current="page"', '')
@@ -72,16 +72,24 @@ def related(p):
     return picks[:4]
 
 
-def card(q):
+def in_stock(q):
+    return [x for x in q.get('sizes') or [] if x not in (q.get('soldOut') or [])]
+
+
+def card(q, listed=False):
+    free = in_stock(q)
+    data = f' data-price="{q["price"]}" data-sizes="{"|".join(free)}"' if listed else ''
+    stock = f'''
+            <span class="rel__meta">{"Tailles" if len(free) > 1 else "Taille"} {", ".join(free)}</span>''' if listed and free else ''
     slug = q['url']                                              # the cut-out photos of the home page
     img = next(f for f in (f'assets/gants/{slug}.webp', f"assets/accessoires/{slug.replace('-corporel', '')}.webp",
                            'assets/hero/rs100-blanc.webp') if (ROOT / f).exists())
     assert 'hero' not in img or slug == 'rs100-professional-blanc', slug
-    return f'''<li>
+    return f'''<li{data}>
           <a class="rel__card" href="{q['url']}">
             <h3>{H.escape(q['short'])}</h3>
             <span class="rel__meta">{H.escape(q['colour'])}</span>
-            <span class="rel__price">{dh(q['price'])}</span>
+            <span class="rel__price">{dh(q['price'])}</span>{stock}
             <img src="{img}" width="600" height="600" loading="lazy" decoding="async" alt="{H.escape(q['name'] + ' ' + q['colour'])}">
           </a>
           <button class="gear__add" type="button" data-add="{q['url']}" aria-label="Ajouter {H.escape(q['short'] + ' ' + q['colour'])} au panier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -221,7 +229,139 @@ def page(p):
 '''
 
 
-used = {'script.min.js', 'assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
+def list_page(name, kind, content, faq_keys):
+    src = old(f'{name}.html')
+    seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
+    seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
+    data = '\n  '.join(re.findall(r'<script type="application/ld\+json">.*?</script>', src, re.S))
+    menu = nav.replace(f'<a href="{name}"', f'<a class="is-active" aria-current="page" href="{name}"', 1)
+    assert menu != nav
+    crumbs = one(r'<nav class="crumbs".*?</nav>', src).replace('href="/"', 'href="./"')
+    faq = '\n        '.join(faq_item[k] for k in faq_keys)
+    filters = '\n  <script src="js/list.js"></script>' if kind == 'gloves' else ''
+    return f'''<!DOCTYPE html>
+<html lang="fr">
+<!-- written by _preview/build_products.py: do not edit -->
+<head>
+  <meta charset="utf-8">
+  {csp}
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {seo}
+  {data}
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/product.css">
+  <link rel="stylesheet" href="css/list.css">
+  {onload}
+</head>
+<body class="pdp-page">
+  <noscript><img alt="Meta Pixel" height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1671515294502023&amp;ev=PageView&amp;noscript=1"></noscript>
+  <a class="skip" href="#produits">Aller aux produits</a>
+
+  <header>
+    {menu}
+  </header>
+
+  <main class="pdp list list--{kind}" id="main">
+    <div class="list__crumbs">{crumbs}</div>
+    {content}
+
+    <section class="faq pp-faq" id="faq" aria-labelledby="faqTitle">
+      <h2 class="title" id="faqTitle" data-reveal><span class="title__line"><span>Avant de <em>choisir</em></span></span></h2>
+      <div class="faq__list" data-reveal>
+        {faq}
+      </div>
+      <p class="faq__help">Besoin d’un conseil&nbsp;? <a href="https://wa.me/212691940422" target="_blank" rel="noopener">Écrivez-nous sur WhatsApp</a></p>
+    </section>
+  </main>
+
+  {footer}
+
+  {away(dialogs)}
+  <script src="js/preview-only.js"></script>
+  <script src="/assets/meta-pixel.js?v=9a37a29a55"></script>
+  <script src="assets/search-index.js?v=1501fa8e8e"></script>
+  <script src="js/common.js"></script>
+  <script src="js/shop.js"></script>{filters}
+  <link rel="stylesheet" href="/assets/onesignal-push.css?v=6e826e65f3">
+  <script src="/assets/onesignal-push.js?v=17ed28a279" defer></script>
+</body>
+</html>
+'''
+
+
+def cards(items):
+    return '<ul class="rel__grid">\n        ' + '\n        '.join(card(q, True) for q in items) + '\n      </ul>'
+
+
+def options(items):
+    order = ['S', 'M', 'L', 'XL', '12 oz', '14 oz', '16 oz-s', '16 oz', '18 oz']
+    sizes = {x for q in items for x in in_stock(q)}
+    assert sizes <= set(order), sizes
+    return ''.join(f'<option>{x}</option>' for x in order if x in sizes)
+
+
+bag = [p for p in sellable if p['coll'] == 'Gants de sac']
+sparring = [p for p in sellable if p['coll'] == 'Gants de sparring']
+vests = [p for p in sellable if p['coll'] == 'Protecteur corporel']
+assert len({p['price'] for p in vests}) == 1
+lists = {
+    'gants': list_page('gants', 'gloves', f'''<section class="list__hero">
+      <h1>Gants de boxe</h1>
+      <p>Sac ou sparring&nbsp;: choisissez selon votre entraînement.</p>
+      <img src="assets/hero/rs11v-noir.webp" alt="" fetchpriority="high" decoding="async">
+    </section>
+
+    <div class="list__bar" id="produits">
+      <div class="list__types" role="group" aria-label="Filtrer par usage">
+        <button type="button" class="list__type" data-type="" aria-pressed="true">Tous</button>
+        <button type="button" class="list__type" data-type="gants-de-sac" aria-pressed="false">Sac</button>
+        <button type="button" class="list__type" data-type="gants-de-sparring" aria-pressed="false">Sparring</button>
+      </div>
+      <div class="list__picks">
+        <label class="list__pick"><span>Taille en stock</span>
+          <select id="listSize"><option value="">Toutes</option><optgroup label="Sac" data-for="gants-de-sac">{options(bag)}</optgroup><optgroup label="Sparring" data-for="gants-de-sparring">{options(sparring)}</optgroup></select></label>
+        <label class="list__pick"><span>Trier</span>
+          <select id="listSort"><option value="">Notre sélection</option><option value="asc">Prix croissant</option><option value="desc">Prix décroissant</option></select></label>
+      </div>
+      <p class="sr-only" id="listCount" role="status"></p>
+    </div>
+
+    <section class="rel list__group" id="gants-de-sac" aria-labelledby="sacTitle">
+      <div class="list__head"><h2 id="sacTitle">Gants de sac</h2><p>Pour le sac et les pattes d’ours, jamais contre un partenaire.</p></div>
+      {cards(bag)}
+    </section>
+
+    <section class="rel list__group" id="gants-de-sparring" aria-labelledby="sparringTitle">
+      <div class="list__head"><h2 id="sparringTitle">Gants de sparring</h2><p>Pour boxer avec un partenaire. Le sac lourd use leur rembourrage.</p></div>
+      {cards(sparring)}
+    </section>''', ['sac-ou-sparring', 'tailles', 'authenticite', 'livraison', 'retours']),
+    'protecteur-corporel': list_page('protecteur-corporel', 'vests', f'''<section class="list__hero">
+      <h1>Protecteur corporel</h1>
+      <p>Le Body Shield Rival, pour les entraîneurs qui encaissent les coups.</p>
+      <img src="assets/hero/body-shield-bleu.webp" alt="" fetchpriority="high" decoding="async">
+    </section>
+
+    <section class="rel list__group" id="produits" aria-labelledby="vestsTitle">
+      <div class="list__head"><h2 id="vestsTitle">Choisissez votre couleur</h2><p>{len(vests)} coloris en stock, même modèle, même prix.</p></div>
+      {cards(vests)}
+    </section>
+
+    <ul class="list__facts">
+      <li><strong>Plaque de renfort 2,5&nbsp;mm</strong> sous un rembourrage multicouche</li>
+      <li><strong>Sangles réglables</strong> pour l’ajuster au torse</li>
+      <li><strong>Microfibre</strong> pour l’entraînement au quotidien</li>
+    </ul>''', ['authenticite', 'livraison', 'paiement', 'retours']),
+}
+for name, body in lists.items():
+    (ROOT / f'{name}.html').write_text(body, encoding='utf-8', newline='\n')
+print(f'gants: {len(bag)} + {len(sparring)}, protecteur-corporel: {len(vests)}')
+
+used = {'script.min.js','assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
 for p in products:
     body = page(p)
     (ROOT / f"{p['url']}.html").write_text(body, encoding='utf-8', newline='\n')

@@ -1,0 +1,70 @@
+/* Gants and Protecteurs: the list pages. Loaded after style.css and product.css. */
+.list { max-width: calc(1400px + 2 * var(--pad)); margin: 0 auto; }
+.list__crumbs { padding: 24px 0 16px; }
+
+/* orange panel; the product stands on it and reaches past its lower edge */
+.list__hero { position: relative; z-index: 0; display: grid; align-content: center; gap: 12px; min-height: 340px; padding: 40px 48% 40px 48px; }
+.list__hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(100deg, var(--orange), var(--deep));
+  clip-path: polygon(48px 0, 100% 0, 100% calc(100% - 48px), calc(100% - 48px) 100%, 0 100%, 0 48px);
+}
+.pdp .list__hero h1 { font-size: clamp(48px, 6.4vw, 104px); line-height: 1.02; letter-spacing: 0; text-transform: uppercase; }
+.list__hero p { max-width: 34ch; font-size: 20px; line-height: 30px; }
+.list__hero img { position: absolute; right: 5%; bottom: -36px; width: auto; height: calc(100% + 28px); max-width: 46%; object-fit: contain; object-position: 100% 100%; filter: drop-shadow(0 22px 18px rgba(80, 30, 0, .35)); }
+
+.list__bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 32px; margin-top: 76px; }
+.list__types { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdp .list__type {
+  height: 52px; padding: 0 22px;
+  background: var(--panel);
+  font: 400 17px/1 "Anton", Impact, sans-serif; letter-spacing: .02em; text-transform: uppercase;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  transition: background-color .2s;
+}
+.pdp .list__type:hover { background: var(--panel-2); }
+.pdp .list__type[aria-pressed="true"] { background: var(--orange); }
+.pdp .list__type:focus-visible { box-shadow: inset 0 0 0 3px var(--ink); }
+.list__picks { display: flex; gap: 12px; }
+.list__pick span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 14px; line-height: 20px; }
+.pdp .list__pick select {
+  height: 52px; min-width: 190px; padding: 0 40px 0 14px; border: 0; border-radius: 0; appearance: none; cursor: pointer;
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='2.4'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 20px;
+  font-weight: 600; font-size: 16px;
+}
+.pdp .list__pick select:hover { background-color: var(--panel-2); }
+
+.pdp .list__group { padding-top: 56px; scroll-margin-top: 48px; }
+.pdp .list__bar + .list__group { padding-top: 40px; }
+.list__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 32px; }
+.pdp .list__head h2 { font-size: clamp(34px, 3.6vw, 56px); line-height: 1.15; letter-spacing: 0; text-transform: uppercase; }
+.list__head p { color: var(--muted); font-size: 17px; line-height: 26px; }
+.list .rel__grid { margin-top: 24px; }
+.list .list__group .rel__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.list .rel__card { display: flex; flex-direction: column; height: 100%; aspect-ratio: auto; }
+.list .rel__card img { position: static; width: 100%; height: auto; aspect-ratio: 1.06; margin-top: auto; padding: 16px 0 0 18%; object-position: 100% 100%; }
+.list--vests .rel__card img { padding: 8px 12% 0; object-position: 50% 100%; }
+.list__facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 32px; margin-top: 72px; border-top: 2px solid var(--ink); color: var(--muted); font-size: 17px; line-height: 26px; }
+.list__facts li { padding-top: 16px; }
+.list__facts strong { display: block; color: var(--ink); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .list__crumbs { padding: 12px 0 8px; }
+  .list__hero { margin: 0 calc(var(--pad) * -1); align-content: start; gap: 8px; min-height: 0; padding: 32px var(--pad) min(58vw, 330px); }
+  .list__hero::before { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%); }
+  .pdp .list__hero h1 { font-size: clamp(46px, 14vw, 84px); }
+  .list__hero p { font-size: 17px; line-height: 26px; }
+  .list__hero img { right: 50%; bottom: -24px; height: min(62vw, 350px); max-width: 88%; transform: translateX(50%); object-position: 50% 100%; }
+  .list__bar { margin-top: 52px; }
+  .list__picks { width: 100%; }
+  .list__pick { flex: 1; min-width: 0; }
+  .pdp .list__pick select { width: 100%; min-width: 0; padding: 0 30px 0 12px; background-position: right 8px center; }
+  .list .list__group .rel__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .list .rel__card img { padding: 12px 0 0 10%; }
+  .list--vests .rel__card img { padding: 12px 4% 0 10%; }
+  .list__facts { grid-template-columns: 1fr; margin-top: 48px; }
+  .list__facts li + li { margin-top: 16px; border-top: 1px solid var(--line); }
+}
+@media (max-width: 480px) {
+  .pdp .list__type { padding: 0 16px; font-size: 16px; }
+}
