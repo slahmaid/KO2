@@ -1,0 +1,84 @@
+/* Orders admin (admin.html), in the new site's look. Loaded after assets/admin.css, which keeps the layout. */
+:root {
+  --black: #111; --ink: #111; --panel: #f4f1ed; --panel-2: #e6e1db; --muted: #655f59; --line: #e4dfd8;
+  --accent: #b84700; --s-new: #b84700; --orange: #ffa500; --deep: #ff6a00; --r: 0px;
+  --head: "Anton", Impact, sans-serif;
+  --cut: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+body.adm-body { font-variation-settings: normal; }
+:focus-visible { outline-color: #111; }
+
+/* titles and figures */
+.login-title, .kpi-head h2, .empty strong, .d-name, .kpi-v, .cstat b, .views button { font-family: var(--head); font-weight: 400; font-variation-settings: normal; letter-spacing: 0; }
+.login-title { font-size: clamp(34px, 6vw, 46px); line-height: 1.2; }
+.kpi-head h2 { font-size: 26px; line-height: 1.3; }
+.d-name { line-height: 1.25; }
+.kpi-v, .cstat b { line-height: 1.2; }
+
+/* small labels: plain text instead of spaced capitals */
+.fld > span, .kpi-l, .d-h, .d-id, .otable th, .fields dt, .pts-sum small, .date span, .kpi-s { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.chip, .pill, .qbtn, .sbtn, .seg button { font-weight: 600; font-size: 13px; letter-spacing: 0; text-transform: none; }
+
+/* square corners, cut buttons */
+.btn, .qbtn, .ibtn, .top-new { border-radius: 0; clip-path: var(--cut); }
+.btn { font: 400 14px/1 var(--head); letter-spacing: .02em; }
+.btn-lg { height: 56px; font-size: 18px; }
+.qbtn { clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.btn:focus-visible, .qbtn:focus-visible, .ibtn:focus-visible, .top-new:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px #111; }
+.btn-dark:focus-visible, .btn-red:focus-visible, .qbtn:not(.x):focus-visible { box-shadow: inset 0 0 0 3px var(--orange); }
+.btn-ghost, .btn-ghost-d, .qbtn.x { color: #111; background: var(--panel-2); box-shadow: none; }
+.btn-ghost:hover, .btn-ghost-d:hover, .qbtn.x:hover { color: #111; background: #d9d2ca; box-shadow: none; }
+.seg, .seg button, .chip, .chip b, .search, .date, .sel, .views, .views button, .views button b, .fld input, .login-err, .item, .sbtn, .fields div, .note textarea,
+.pts-sum div, .pts-adj input, .corder, .toast, .new-tag, .gone-tag, .c-id .new-tag { border-radius: 0; }
+.chip { height: 38px; } .chip.on { background: var(--orange); color: #111; } .chip.on b { background: #fff; }
+.seg button { height: 36px; } .seg button.on { background: #111; }
+.c-id .new-tag { color: #111; background: var(--orange); font-size: 12px; letter-spacing: 0; }
+
+/* sign-in: orange panel */
+.login-card { color: #111; background: linear-gradient(100deg, var(--orange), var(--deep)); clip-path: polygon(40px 0, 100% 0, 100% calc(100% - 40px), calc(100% - 40px) 100%, 0 100%, 0 40px); padding: 48px 40px; }
+.login-top { justify-content: flex-start; gap: 14px; }
+.login-top svg, .top-logo svg { display: block; width: 40px; height: 40px; fill: currentColor; }
+.login-tag, .top-tag { padding: 0; color: inherit; background: none; font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.fld > span, .chk { color: #111; font-size: 15px; }
+.fld input { height: 56px; color: #111; background: #fff; box-shadow: none; }
+.fld input:focus { box-shadow: inset 0 0 0 2px #111; }
+.chk input { accent-color: #111; }
+.login-err { color: #111; background: #fff; box-shadow: none; font-weight: 600; }
+.btn-red, .btn-red:hover { color: #fff; background: #111; }
+.demo { padding: 12px 14px; background: #ffedd1; font-size: 14px; line-height: 21px; }
+
+/* top bar */
+.top { padding: 8px 0 16px; color: #111; background: #fff; border-bottom: 2px solid #111; }
+.top-logo { color: #111; }
+.top-new { color: #111; background: var(--orange); font-weight: 600; font-size: 13px; letter-spacing: 0; text-transform: none; animation: none; }
+.top-sync { color: var(--muted); font-size: 13px; }
+.top-sync.is-err { color: var(--accent); }
+.views { background: none; gap: 6px; padding: 0; }
+.views button { height: 40px; padding: 0 18px; color: #111; background: var(--panel); font-size: 16px; clip-path: var(--cut); }
+.views button:hover { color: #111; background: var(--panel-2); }
+.views button.on { background: var(--orange); }
+.views button b { color: #111; background: #fff; }
+.ibtn { width: 40px; height: 40px; color: #111; background: var(--panel); box-shadow: none; }
+.ibtn:hover { background: var(--panel-2); box-shadow: none; }
+
+/* figures */
+.kpis, .board { background: var(--panel); }
+button.kpi:hover { transform: none; box-shadow: inset 0 0 0 2px #111; }
+.kpi.red, .cstat.red { color: #111; background: linear-gradient(100deg, var(--orange), var(--deep)); }
+.kpi.red .kpi-l, .kpi.red .kpi-s, .cstat.red .kpi-l, .cstat.red > small { color: #111; }
+
+/* order file */
+.d-head { color: #111; background: var(--orange); }
+.d-head .d-id, .d-head .d-meta { color: #111; }
+.d-close { border-radius: 0; color: #111; background: #fff; box-shadow: none; }
+.d-close:hover { background: var(--panel); box-shadow: none; }
+.btn-wa, .btn-wa:hover { color: #fff; background: #111; }
+.sbtn.on::before { background: #fff; }
+
+@media (max-width: 760px) {
+  .login-card { padding: 44px 22px 40px; clip-path: polygon(28px 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%, 0 28px); }
+  .otable tbody tr, .skel::after, .drawer { border-radius: 0; }
+  .top .btn-ghost { width: 40px; height: 40px; }
+  .btn, .qbtn { min-height: 40px; }
+  .top-title .top-tag { display: none; }
+}

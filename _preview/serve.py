@@ -1,4 +1,4 @@
-"""Local preview: the new home page, with every other page read from the current site's zip.
+"""Local preview: the new site's pages; missing pictures and scripts are read from the current site's zip.
 
 Usage: python _preview/serve.py [path to the KOBG-main zip]
 Orders, accounts and tracking are blocked here: nothing reaches the real shop.
@@ -42,8 +42,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return super().do_GET()
         if (ROOT / f'{path}.html').is_file():
             return self.reply((ROOT / f'{path}.html').read_bytes(), 'text/html; charset=utf-8')
-        for name in (path, path + '.html'):
-            if name in FILES:
+        for name in (path,):  # pictures and scripts only: the old pages are never shown
+            if name in FILES and not name.endswith('.html'):
                 body = FILES[name]
                 kind = mimetypes.guess_type(name)[0] or 'application/octet-stream'
                 if name.endswith('.html'):

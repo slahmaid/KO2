@@ -18,9 +18,8 @@
   const sizeSlug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-');
   const forSale = (p, size) => Boolean(p && p.price && p.inStock !== false && !(size && (p.soldOut || []).includes(size)));
 
-  // Sold out: left out of the search and the cart suggestion. When they are back in stock, remove the RPM/RNFL test
-  // (and put the menu and footer links back in index.html). One already in a customer's cart stays there.
-  const hidden = (p) => /^(RPM|RNFL)/.test(p.short)
+  // Sold-out products are nowhere on the site: no page, no search result, no suggestion
+  const hidden = (p) => !forSale(p) || /^(RPM|RNFL)/.test(p.short)
     || p.url === 'protecteur-corporel-rouge-blanc-bleu'; // same vest as the "Blanc" one, listed twice
 
   // Product pages also load script.min.js (the site's order form): it already reports contacts and stores the ad source
@@ -208,11 +207,7 @@
     if (!p) return;
     const price = li.querySelector('.gear__price');
     price.textContent = dh(p.price);
-    if (!forSale(p)) {
-      price.insertAdjacentHTML('beforeend', ' · <b>Épuisé</b>');
-      li.classList.add('is-out');
-      return;
-    }
+    if (!forSale(p)) { li.remove(); return; }
     li.insertAdjacentHTML('beforeend', `<button class="gear__add" type="button" data-add="${esc(p.url)}" aria-label="Ajouter ${esc(p.name)} ${esc(p.colour)} au panier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`);
   });
 
@@ -298,7 +293,7 @@
     results.innerHTML = found.slice(0, 6).map((p) => `<li><a href="${esc(p.url)}">
         <img src="${esc(thumb(p.img))}" alt="" width="48" height="60">
         <span>${esc(p.short)}<small>${esc(p.colour)} · ${esc(p.coll)}</small></span>
-        <strong>${p.inStock === false ? 'Épuisé' : dh(p.price)}</strong>
+        <strong>${dh(p.price)}</strong>
       </a></li>`).join('') + (found.length > 6 ? `<li><a class="search__all" href="recherche?q=${encodeURIComponent(q)}">Voir les ${found.length} résultats</a></li>` : '');
   };
   $('searchOpen').addEventListener('click', () => { search.showModal(); input.select(); });

@@ -21,6 +21,8 @@ for folder in ('assets', 'css', 'js'):
         if path.is_file():
             files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
 
+files['sitemap.xml'] = (ROOT / 'sitemap.xml').read_bytes()
+
 # only for the preview: it blocks the orders
 PREVIEW_ONLY = 'js/preview-only.js'
 del files[PREVIEW_ONLY]
@@ -48,7 +50,7 @@ for name in ours:
 for name in list(files):
     if name in current:
         same = site.read(current[name]) == files[name]
-        assert same or name in pages, f'{name} would replace a different file of the current site'
+        assert same or name in pages or name == 'sitemap.xml', f'{name} would replace a different file of the current site'
         if same:
             del files[name]
 
@@ -75,3 +77,18 @@ for path in old:
     path.unlink()  # left from an earlier build
 print(f'{len(files)} files, {sum(map(len, files.values())) // 1024} KB')
 print('\n'.join(n for n in sorted(files) if n not in pages or n == 'index.html'), f'\nand {len(pages) - 1} product pages')
+
+# old pages that the new site does not have: to delete from the repository when it goes live
+old_pages = sorted(n for n in current if n.endswith('.html') and '/' not in n and n not in pages)
+moved = [n for n in old_pages if b'http-equiv="refresh"' in site.read(current[n])]
+removed = [n for n in old_pages if n not in moved]
+(ROOT / 'PAGES-A-SUPPRIMER.md').write_text(
+    '# Anciennes pages à supprimer du dépôt lors de la mise en ligne\n\n'
+    'Liste écrite par `_preview/build.py`. Rien n\'est supprimé automatiquement.\n\n'
+    '## Produits épuisés, doublon et règlement du tirage\n\n'
+    'Garder `reglement-tirage-rb10.html` jusqu\'à la désignation des gagnants, puis le supprimer.\n\n'
+    + ''.join(f'- `{n}`\n' for n in removed)
+    + '\n## Anciennes adresses qui redirigent\n\n'
+    'Les nouvelles pages n\'y font aucun lien. Les supprimer coupe les anciens liens partagés (Google, Instagram, publicités).\n\n'
+    + ''.join(f'- `{n}`\n' for n in moved), encoding='utf-8', newline='\n')
+print(f'{len(removed)} old pages and {len(moved)} old redirects listed in PAGES-A-SUPPRIMER.md')

@@ -676,8 +676,6 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-o
 .gear__card--hot + .gear__add { background: #fff; }
 .gear__card--hot + .gear__add:hover { background: var(--tint); }
 .js .gear__grid li:not(.is-in) .gear__add { opacity: 0; }
-.is-out .gear__price b { color: #b84700; font-weight: 400; }
-.is-out .gear__card img { opacity: .45; }
 
 /* ---------- Shop dialogs ---------- */
 dialog { border: 0; color: var(--ink); background: #fff; }

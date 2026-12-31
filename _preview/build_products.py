@@ -122,6 +122,7 @@ def page(p):
     price = one(r'<p class="pp-price">.*?</p>', main)
     form = one(r'<div class="pp-form">.*?(?=<aside class="kt)', main)
     form = drop(rf'\s*<li><a class="pp-sw" href="{DUPLICATE}".*?</li>', form) if p['url'] != DUPLICATE else form
+    form = drop(r'\s*<li><a class="pp-sw is-oos".*?</li>', form)     # colours that are sold out
     add = one(r'<button type="button" class="pp-add".*?</button>', form)
     attrs = one(r'<button type="button" class="pp-add"([^>]*)>', add, 1)
     label = 'Épuisé' if 'data-oos' in attrs or ' disabled' in attrs else 'Ajouter au panier'
@@ -643,6 +644,8 @@ def legal_page(name):
     text = one(r'<div class="legal-text">(.*?)\s*</div>\s*</div>\s*</main>', src, 1).strip()
     if name == 'confidentialite':
         text = reword(text, PRIVACY_TEXT)
+    if name == 'cgv':                                         # pads and cups are sold out and off the site
+        text = reword(text, [('gants de sparring, protecteurs corporels, pattes d’ours et coquilles.', 'gants de sparring et protecteurs corporels.')])
     toc = one(r'<nav class="legal-toc" aria-label="Sommaire">(<ol>.*?</ol>)</nav>', src, 1)
     assert 'tirage' not in (text + toc).lower() and '<div' not in text
     assert {t for t in re.findall(r'href="#([^"]+)"', toc)} <= set(re.findall(r'id="([^"]+)"', text))
@@ -793,19 +796,6 @@ def about_page():
 (ROOT / 'a-propos.html').write_text(about_page(), encoding='utf-8', newline='\n')
 
 
-def out_card(q):
-    """A sold-out product on the search page: the shop's own photo, no price and no add button."""
-    white = ' class="on-white"' if WHITE.match(q['url']) else ''
-    return f'''<li class="is-out">
-          <a class="rel__card" href="{q['url']}">
-            <h3>{H.escape(q['short'])}</h3>
-            <span class="rel__meta">{H.escape(q['colour'])}</span>
-            <span class="rel__price">Épuisé</span>
-            <img{white} src="{q['img']}" loading="lazy" decoding="async" alt="{H.escape(q['name'] + ' ' + q['colour'])}">
-          </a>
-        </li>'''
-
-
 def search_form(field):
     return f'''<form class="find" role="search" aria-label="Rechercher un produit" action="recherche">
         <input type="search" name="q" id="{field}" placeholder="RS100, protecteur, noir…" aria-label="Rechercher un produit" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
@@ -818,14 +808,13 @@ def search_page():
     src = old('recherche.html')
     seo = one(r'<title>.*?(?=\s*<!-- seo:end)', src)
     seo = drop(r'\s*<!-- seo:start -->', re.sub(r'(name="theme-color" content=")[^"]*', r'\1#ffffff', seo))
-    sold_out = [p for p in products if p not in sellable and not HIDDEN.match(p['url']) and p['url'] != DUPLICATE]
-    items = '\n        '.join([card(p, True) for p in sellable] + [out_card(p) for p in sold_out])
+    items = '\n        '.join(card(p, True) for p in sellable)
     main = f'''<main class="pdp list results" id="main" tabindex="-1">
     <div class="list__crumbs"><nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="./">Accueil</a></li><li><span aria-current="page">Recherche</span></li></ol></nav></div>
     <div class="results__top">
       <h1 id="searchTitle">Tous les produits</h1>
       {search_form('searchField')}
-      <p class="results__count" id="searchCount" role="status">{len(sellable) + len(sold_out)} produits</p>
+      <p class="results__count" id="searchCount" role="status">{len(sellable)} produits</p>
     </div>
     <section class="rel list__group" id="searchFound" aria-label="Résultats de recherche">
       <ul class="rel__grid" id="searchCards">
@@ -877,11 +866,95 @@ def missing_page():
 (ROOT / 'recherche.html').write_text(search_page(), encoding='utf-8', newline='\n')
 (ROOT / '404.html').write_text(missing_page(), encoding='utf-8', newline='\n')
 
+
+def info(name, title, text, photo):
+    """Title, description and link preview of a page whose old ones no longer fit."""
+    url = f'https://knockoutboxinggear.com/{name}'
+    return f'''<title>{title}</title>
+  <meta name="description" content="{text}">
+  <link rel="canonical" href="{url}">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:site_name" content="Knockout Boxing Gear">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{title}">
+  <meta property="og:description" content="{text}">
+  <meta property="og:url" content="{url}">
+  <meta property="og:image" content="https://knockoutboxinggear.com/assets/{photo}">
+  <meta name="twitter:card" content="summary_large_image">'''
+
+
+def shop_page(seo, crumb, content):
+    """A list page in the frame of "gants", without its filters."""
+    main = f'''<main class="pdp list" id="main" tabindex="-1">
+    <div class="list__crumbs"><nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="./">Accueil</a></li><li><span aria-current="page">{crumb}</span></li></ol></nav></div>
+    {content}
+  </main>'''
+    return swap(lists['gants'],
+                (r'<title>.*?(?=\s*<link rel="icon")', seo),
+                (r'<a class="is-active" aria-current="page" href="gants"', '<a href="gants"'),
+                (r'<main.*?</main>', main),
+                (r'\s*<script src="js/list\.js"></script>', ''))
+
+
+def group(anchor, title, text, items, kind=''):
+    return f'''<section class="rel list__group{kind}" id="{anchor}" aria-labelledby="{anchor}-h">
+      <div class="list__head"><h2 id="{anchor}-h">{title}</h2><p>{text}</p></div>
+      {cards(items)}
+    </section>'''
+
+
+SERVICE = '''<ul class="list__facts">
+      <li><strong>Livraison gratuite</strong> partout au Maroc</li>
+      <li><strong>Paiement en espèces</strong> à la réception</li>
+      <li><strong>Retour sous 14&nbsp;jours</strong>, produit non utilisé</li>
+    </ul>'''
+VESTS = ' list--vests'
+
+(ROOT / 'catalog.html').write_text(shop_page(
+    info('catalog', 'Catalogue Rival en stock | Knockout Boxing Gear',
+         'Gants de sac, gants de sparring et protecteurs corporels Rival en stock au Maroc. Livraison gratuite, paiement à la livraison.', 'banner-gants.jpg'),
+    'Catalogue', f'''<section class="list__hero">
+      <h1>Catalogue</h1>
+      <p>Tout ce qui est en stock, sur une seule page.</p>
+      <img src="assets/hero/rs100-blanc.webp" alt="" fetchpriority="high" decoding="async">
+    </section>
+
+    <nav class="list__bar" id="produits" aria-label="Catégories">
+      <div class="list__types"><a class="list__type" href="catalog#sparring">Sparring <small>{len(sparring)}</small></a><a class="list__type" href="catalog#sac">Sac <small>{len(bag)}</small></a><a class="list__type" href="catalog#protecteurs">Protecteurs <small>{len(vests)}</small></a></div>
+    </nav>
+
+    {group('sparring', 'Gants de sparring', 'Pour boxer avec un partenaire. Le sac lourd use leur rembourrage.', sparring)}
+
+    {group('sac', 'Gants de sac', 'Pour le sac et les pattes d’ours, jamais contre un partenaire.', bag)}
+
+    {group('protecteurs', 'Protecteurs corporels', 'Pour les entraîneurs qui encaissent les coups.', vests, VESTS)}
+
+    {SERVICE}'''), encoding='utf-8', newline='\n')
+
+partner = [next(p for p in sparring if p['short'].startswith(m)) for m in ('RS100', 'RS11V', 'RS1 ')]
+(ROOT / 'accessoires.html').write_text(shop_page(
+    info('accessoires', 'Accessoires de boxe Rival au Maroc | Knockout Boxing Gear',
+         'Protecteurs corporels Rival pour entraîneurs et partenaires de boxe, en stock au Maroc. Livraison gratuite, paiement à la livraison.', 'banner-gants.jpg'),
+    'Accessoires', f'''<section class="list__hero">
+      <h1>Accessoires</h1>
+      <p>De quoi tenir les rounds face à un partenaire qui frappe fort.</p>
+      <img src="assets/accessoires/protecteur-noir.webp" alt="" fetchpriority="high" decoding="async">
+    </section>
+
+    {group('produits', 'Protecteurs corporels', f'{len(vests)} coloris en stock, même modèle, même prix.', vests, VESTS)}
+
+    {group('avec', 'Pour votre partenaire', 'Des gants faits pour le travail à deux.', partner)}
+
+    {SERVICE}'''), encoding='utf-8', newline='\n')
+
 for name in LEGAL:
     (ROOT / f'{name}.html').write_text(legal_page(name), encoding='utf-8', newline='\n')
 
 used = {'script.min.js', 'assets/account.js', 'assets/reviews.js', 'assets/vendor/lenis.min.js'} | {p['img'][:-4] + '-xs.jpg' for p in products}
-for p in products:
+for p in sellable:
     body = reword(page(p), FORM_TEXT)
     (ROOT / f"{p['url']}.html").write_text(body, encoding='utf-8', newline='\n')
     used |= {u for u in re.findall(r'(?<![\w/])((?:assets/)[\w./-]+\.\w+)', body)}
@@ -893,4 +966,72 @@ for name in sorted(used):
         (ROOT / name).write_bytes(site.read(names[name]))
         copied += 1
 missing = [n for n in used if not (ROOT / n).exists()]
-print(f'{len(products)} pages, {copied} files copied from the current site; missing: {missing}')
+print(f'{len(sellable)} product pages, {copied} files copied from the current site; missing: {missing}')
+
+
+def admin_page():
+    """Private orders admin: the current page and assets/admin.js, unchanged, with css/admin.css on top.
+    Its Content-Security-Policy only gains the title font."""
+    src = old('admin.html')
+    mark = one(r'<svg viewBox="0 0 640 640".*?</svg>', nav + footer)
+    mark = re.sub(r'<svg [^>]*>', '<svg viewBox="0 0 640 640" role="img" aria-label="Knockout Boxing Gear">', mark)
+    src, n = re.subn(r'<img src="assets/kobg-mark-light\.svg[^>]*>', lambda m: mark, src)
+    assert n == 2, n
+    fonts = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">'
+    return swap(src,
+                (r'<html lang="fr">', '<html lang="fr">\n<!-- written by _preview/build_products.py: do not edit -->'),
+                (r"style-src 'self'; font-src 'self'", "style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"),
+                (r'<link rel="icon"[^>]*>', '<link rel="icon" href="favicon.ico" sizes="any">'),
+                (r'<link rel="stylesheet" href="assets/admin\.css">', '<link rel="stylesheet" href="assets/admin.css">\n  ' + fonts + '\n  <link rel="stylesheet" href="css/admin.css">'),
+                (r'href="/" title="Voir le site"', 'href="./" title="Voir le site"'),
+                (r'(?=<script src="assets/admin\.js)', '<script src="js/preview-only.js"></script>\n  '))
+
+
+(ROOT / 'admin.html').write_text(admin_page(), encoding='utf-8', newline='\n')
+for name in ('assets/admin.js', 'assets/admin.css'):
+    (ROOT / name).write_bytes(site.read(names[name]))         # for the preview; build.py leaves them out
+
+# ---------- Nothing sold out, no draw and no link to an old page, anywhere ----------
+gone = {p['url'] for p in products if p not in sellable}
+for slug in gone:
+    (ROOT / f'{slug}.html').unlink(missing_ok=True)
+
+
+def prune(node):
+    """Structured data for Google: leaves out the products that are not on the site."""
+    if isinstance(node, dict):
+        node = {k: prune(v) for k, v in node.items()}
+        items = node.get('itemListElement')
+        if node.get('@type') == 'ItemList' and items:
+            for n, item in enumerate(items, 1):
+                item['position'] = n
+            node['numberOfItems'] = len(items)
+        return node
+    if isinstance(node, list):
+        return [prune(x) for x in node if not (isinstance(x, dict) and str(x.get('url') or x.get('@id', '')).split('/')[-1].split('#')[0] in gone)]
+    return node
+
+
+pages = {p.name: p for p in ROOT.glob('*.html')}
+for name, path in pages.items():
+    html = path.read_text(encoding='utf-8')
+    if name != 'index.html':
+        html = re.sub(r'(<script type="application/ld\+json">)(.*?)(</script>)',
+                      lambda m: m[1] + json.dumps(prune(json.loads(m[2])), ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + m[3], html, flags=re.S)
+        html = html.replace('7 coloris, 4\u00a0190', f'{len(vests)} coloris, 4\u00a0190').replace('7 coloris, 4 190', f'{len(vests)} coloris, 4 190')
+        path.write_text(html, encoding='utf-8', newline='\n')
+    left = [s for s in gone if re.search(rf'(?<![\w-]){re.escape(s)}(?![\w-])', html)]
+    assert not left, (name, left)
+    assert not re.search(r'tirage|cadeau|roulette|giveaway|concours|http-equiv="refresh"', html, re.I), name
+    for href in re.findall(r'<a\b[^>]*?\shref="([^"]*)"', html):
+        page_name = re.split(r'[?#]', href)[0]
+        if re.match(r'(https?:|mailto:|tel:)', href):
+            assert not re.match(r'https?://(www\.)?knockoutboxinggear\.com', href), (name, href)
+        elif page_name not in ('', './'):
+            assert f'{page_name}.html' in pages, (name, href)
+
+# the pages search engines should know; the old list had sold-out products and the draw's rules
+public = ['', 'gants', 'protecteur-corporel', 'accessoires', 'catalog'] + [p['url'] for p in sellable] + ['a-propos', 'contact', *LEGAL]
+(ROOT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + ''.join(f'  <url><loc>https://knockoutboxinggear.com/{u}</loc></url>\n' for u in public) + '</urlset>\n', encoding='utf-8', newline='\n')
+print(f'{len(gone)} products off the site; {len(pages)} pages checked')
