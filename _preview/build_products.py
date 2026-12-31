@@ -984,32 +984,18 @@ print(f'{len(sellable)} product pages, {copied} files copied from the current si
 
 
 def admin_page():
-    """Private orders admin: the current page without the loyalty points, with css/admin.css on top.
-    Its script is js/admin.js, our own version of the current assets/admin.js (edit it by hand).
-    Its Content-Security-Policy only gains the title font."""
-    src = old('admin.html')
+    """Private orders admin, from _preview/admin.html. Its script (js/admin.js) and style (css/admin.css) are edited by hand.
+    The Content-Security-Policy is the current page's, plus the title font."""
+    csp = one(r'(?<=http-equiv="Content-Security-Policy" content=")[^"]*', old('admin.html'))
+    csp = csp.replace("style-src 'self'; font-src 'self'", "style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com")
+    assert 'fonts.gstatic.com' in csp
     mark = one(r'<svg viewBox="0 0 640 640".*?</svg>', nav + footer)
     mark = re.sub(r'<svg [^>]*>', '<svg viewBox="0 0 640 640" role="img" aria-label="Knockout Boxing Gear">', mark)
-    src, n = re.subn(r'<img src="assets/kobg-mark-light\.svg[^>]*>', lambda m: mark, src)
-    assert n == 2, n
-    fonts = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">'
-    return swap(src,
-                (r'<html lang="fr">', '<html lang="fr">\n<!-- written by _preview/build_products.py: do not edit -->'),
-                (r"style-src 'self'; font-src 'self'", "style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"),
-                (r'<link rel="icon"[^>]*>', '<link rel="icon" href="favicon.ico" sizes="any">'),
-                (r'<link rel="stylesheet" href="assets/admin\.css">', '<link rel="stylesheet" href="assets/admin.css">\n  ' + fonts + '\n  <link rel="stylesheet" href="css/admin.css">'),
-                (r'href="/" title="Voir le site"', 'href="./" title="Voir le site"'),
-                (r'<script src="assets/admin\.js[^"]*">', '<script src="js/preview-only.js"></script>\n  <script src="js/admin.js">'),
-                (r'\(customer accounts \+ loyalty points\)', '(customer accounts)'),
-                (r'<option value="bal">[^<]*</option>\s*', ''),
-                (r'\s*<option value="last">[^<]*</option>', ''),
-                (r'(?=<option value="name">[^<]*</option>\s*<option value="signup">)', '<option value="last">Dernière commande</option>\n              '),
-                (r'<th scope="col" class="num">Solde points</th>', ''),
-                (r'<th scope="col">Prochain palier</th>\s*', ''))
+    page = (ROOT / '_preview/admin.html').read_text(encoding='utf-8')
+    return page.replace(' from _preview/admin.html: edit that file', ' from _preview/admin.html: do not edit').replace('{{CSP}}', csp).replace('{{MARK}}', mark)
 
 
 (ROOT / 'admin.html').write_text(admin_page(), encoding='utf-8', newline='\n')
-(ROOT / 'assets/admin.css').write_bytes(site.read(names['assets/admin.css']))  # for the preview; build.py leaves it out
 
 # ---------- Nothing sold out, no draw and no link to an old page, anywhere ----------
 gone = {p['url'] for p in products if p not in sellable}

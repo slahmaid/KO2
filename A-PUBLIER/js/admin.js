@@ -278,20 +278,21 @@
   }
 
   // ---------- render ----------
-  const PERIOD_LBL = { today: "aujourd'hui", '7d': '7 derniers jours', '30d': '30 derniers jours', all: 'depuis le début' };
+  const PERIOD_LBL = { today: 'aujourd’hui', '7d': '7 derniers jours', '30d': '30 derniers jours', all: 'depuis le début' };
   function render() {
     // period tabs
     el.period.querySelectorAll('button').forEach((b) => { const on = b.dataset.p === S.period; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     // KPIs
     const st = stats(S.period), todayN = S.orders.filter((o) => o.day === S.today).length;
     const lbl = PERIOD_LBL[S.period];
+    const dropped = st.by['Annulée'] + st.by['Retournée'];
     el.kpis.innerHTML = [
-      '<div class="kpi dark"><span class="kpi-l">Commandes</span><span class="kpi-v">' + st.commandes + '</span><span class="kpi-s">' + esc(lbl) + (S.period === 'today' ? '' : ' · ' + todayN + " aujourd'hui") + '</span></div>',
-      '<button type="button" class="kpi" data-go="Nouvelle"><i class="kpi-dot" data-s="Nouvelle"></i><span class="kpi-l">À confirmer</span><span class="kpi-v">' + st.aConfirmer + '</span><span class="kpi-s">statut Nouvelle</span></button>',
-      '<button type="button" class="kpi" data-go="Confirmée"><i class="kpi-dot" data-s="Expédiée"></i><span class="kpi-l">En cours</span><span class="kpi-v">' + st.enCours + '</span><span class="kpi-s">' + st.by['Confirmée'] + ' confirmée' + (st.by['Confirmée'] > 1 ? 's' : '') + ' · ' + st.by['Expédiée'] + ' expédiée' + (st.by['Expédiée'] > 1 ? 's' : '') + '</span></button>',
-      '<button type="button" class="kpi" data-go="Livrée"><i class="kpi-dot" data-s="Livrée"></i><span class="kpi-l">Livrées</span><span class="kpi-v">' + st.livrees + '</span><span class="kpi-s">' + (st.by['Annulée'] + st.by['Retournée']) + ' annulée(s) / retournée(s)</span></button>',
-      '<div class="kpi red"><span class="kpi-l">CA à encaisser</span><span class="kpi-v">' + num(st.caAEncaisser) + '<small>DH</small></span><span class="kpi-s">nouvelles + confirmées + expédiées</span></div>',
-      '<div class="kpi"><span class="kpi-l">CA encaissé</span><span class="kpi-v">' + num(st.caEncaisse) + '<small>DH</small></span><span class="kpi-s">commandes livrées</span></div>'
+      '<div class="kpi kpi-main"><div><span class="kpi-l">À encaisser</span><span class="kpi-v">' + num(st.caAEncaisser) + '<small>DH</small></span><span class="kpi-s">Commandes nouvelles, confirmées et expédiées, ' + esc(lbl) + '</span></div>' +
+        '<div class="kpi-in"><span>Déjà encaissé (commandes livrées)</span><strong>' + dh(st.caEncaisse) + '</strong></div></div>',
+      '<div class="kpi"><span class="kpi-l">Commandes</span><span class="kpi-v">' + st.commandes + '</span><span class="kpi-s">' + esc(lbl) + (S.period === 'today' ? '' : ', dont ' + todayN + ' aujourd’hui') + '</span></div>',
+      '<button type="button" class="kpi" data-go="Nouvelle"><span class="kpi-l">À confirmer</span><span class="kpi-v">' + st.aConfirmer + '</span><span class="kpi-s">statut Nouvelle</span></button>',
+      '<button type="button" class="kpi" data-go="Confirmée"><span class="kpi-l">En cours</span><span class="kpi-v">' + st.enCours + '</span><span class="kpi-s">' + st.by['Confirmée'] + ' confirmée' + (st.by['Confirmée'] > 1 ? 's' : '') + ', ' + st.by['Expédiée'] + ' expédiée' + (st.by['Expédiée'] > 1 ? 's' : '') + '</span></button>',
+      '<button type="button" class="kpi" data-go="Livrée"><span class="kpi-l">Livrées</span><span class="kpi-v">' + st.livrees + '</span><span class="kpi-s">' + dropped + ' annulée' + (dropped > 1 ? 's' : '') + ' ou retournée' + (dropped > 1 ? 's' : '') + '</span></button>'
     ].join('');
     // chips
     const f = filtered();
@@ -299,7 +300,7 @@
     f.base.forEach((o) => (cnt[o.statut] = (cnt[o.statut] || 0) + 1));
     const newN = S.orders.filter(isNew).length;
     const chip = (v, label, n) => '<button type="button" role="tab" class="chip' + (S.status === v ? ' on' : '') + '" data-st="' + esc(v) + '" aria-selected="' + (S.status === v) + '"' +
-      (v === 'new' ? ' data-s="Nouvelle"' : ' data-s="' + esc(v) + '"') + '><i></i>' + esc(label) + ' <b>' + n + '</b></button>';
+      '>' + esc(label) + ' <b>' + n + '</b></button>';
     el.chips.innerHTML = chip('all', 'Toutes', f.base.length) + (newN ? chip('new', 'Non vues', f.base.filter(isNew).length) : '') + STATUSES.map((s) => chip(s, s, cnt[s])).join('');
     // badge + title
     el.newBadge.hidden = !newN;
@@ -338,7 +339,7 @@
   }
   function skeleton() {
     el.rows.innerHTML = Array.from({ length: 8 }, () => '<tr class="skel">' + '<td></td>'.repeat(9) + '</tr>').join('');
-    el.kpis.innerHTML = Array.from({ length: 6 }, () => '<div class="kpi"><span class="kpi-l">&nbsp;</span><span class="kpi-v">–</span><span class="kpi-s">&nbsp;</span></div>').join('');
+    el.kpis.innerHTML = Array.from({ length: 5 }, (_, i) => '<div class="kpi' + (i ? '' : ' kpi-main') + '"><span class="kpi-l">&nbsp;</span><span class="kpi-v">–</span><span class="kpi-s">&nbsp;</span></div>').join('');
   }
 
   // ---------- drawer ----------
@@ -563,7 +564,7 @@
     const spend = all.reduce((m, c) => m + bought(c.id), 0);
     const stat = (l, v, s, cls) => '<div class="cstat' + (cls ? ' ' + cls : '') + '"><span class="kpi-l">' + esc(l) + '</span><b>' + v + '</b><small>' + esc(s) + '</small></div>';
     el.cstats.innerHTML =
-      stat('Comptes clients', num(live.length), all.length > live.length ? (all.length - live.length) + ' supprimé(s) avec historique' : 'inscrits sur le site', 'dark') +
+      stat('Comptes clients', num(live.length), all.length > live.length ? (all.length - live.length) + ' supprimé(s) avec historique' : 'inscrits sur le site') +
       stat('Clients avec commande', num(buyers), 'au moins une commande avec leur compte') +
       stat('Achats livrés', num(spend) + '<small>DH</small>', 'commandes livrées avec un compte', 'red');
     const list = cFiltered();
@@ -662,7 +663,7 @@
   el.period.addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (!b) return; S.period = b.dataset.p; try { localStorage.setItem(LS_PERIOD, S.period); } catch (x) {} render(); });
   el.kpis.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (!b) return;
     S.status = b.dataset.go === 'Confirmée' ? 'Confirmée' : b.dataset.go; S.page = 0; render();
-    document.querySelector('.board').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    el.chips.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   el.chips.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (!b) return; S.status = b.dataset.st; S.page = 0; render(); });
   el.newBadge.addEventListener('click', () => { if (S.view !== 'orders') setView('orders'); S.status = 'new'; S.sort = 'new'; el.sort.value = 'new'; S.page = 0; render(); });
   let qT;

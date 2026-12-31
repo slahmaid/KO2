@@ -55,7 +55,7 @@ if (document.getElementById('loginForm')) {
   const note = document.createElement('p');
   note.className = 'demo';
   note.innerHTML = '<strong>Mode test.</strong> Commandes et clients d’exemple. Tapez n’importe quel mot, jamais votre vraie clé admin.';
-  document.querySelector('.login-title').after(note);
+  document.getElementById('loginForm').prepend(note);
 
   const day = 864e5;
   const two = (n) => String(n).padStart(2, '0');

@@ -28,4 +28,6 @@ Envoyer de la même façon le fichier `_ancienne-page-accueil/index.html`. Pour 
 
 ## Admin des commandes
 
-La nouvelle page `admin.html` utilise `js/admin.js` (sans points fidélité). Après la mise en ligne, l'ancien `assets/admin.js` ne sert plus et peut être supprimé. Garder `assets/admin.css`.
+La nouvelle page `admin.html` utilise `js/admin.js` et `css/admin.css`. Après la mise en ligne, `assets/admin.js` et `assets/admin.css` ne servent plus et peuvent être supprimés.
+
+Le jour de la mise en ligne, installer aussi le script Google sans points : voir `SCRIPT-GOOGLE/LISEZ-MOI.md` (dossier gardé sur l'ordinateur, jamais envoyé sur GitHub).
